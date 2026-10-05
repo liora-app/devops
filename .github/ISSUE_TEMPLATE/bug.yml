@@ -2,7 +2,7 @@ name: Bug
 description: Щось працює не так, як має
 title: "fix: "
 labels: [bug]
-projects: ["s1ronw/1"]
+projects: ["liora-app/1"]
 body:
   - type: textarea
     id: what

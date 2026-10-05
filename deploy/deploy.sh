@@ -1,7 +1,16 @@
 #!/bin/sh
-# Runs ON THE SERVER from the repo checkout, after .github/workflows/deploy.yml
-# has reset it to the commit being deployed. Setup: docs/runbooks/deploy.md.
+# Runs ON THE SERVER from the devops checkout, after .github/workflows/deploy.yml
+# has reset the target service's checkout to the commit being deployed.
+#   deploy.sh server | web-client   → rebuild and restart that compose service
+#   deploy.sh devops                → rebuild and restart the whole stack
+# Host layout (docs/runbooks/deploy.md): <root>/devops, <root>/server, <root>/web-client.
 set -eu
+
+service="${1:-devops}"
+case "$service" in
+  server | web-client | devops) ;;
+  *) echo "deploy: unknown service: $service" >&2; exit 1 ;;
+esac
 
 cd "$(dirname "$0")/.."
 
@@ -16,8 +25,14 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
-echo "deploy: $(git rev-parse --short HEAD) — $(git log -1 --format=%s)"
-docker compose up -d --build --remove-orphans
+target_dir="../$service"
+echo "deploy: $service @ $(git -C "$target_dir" rev-parse --short HEAD) — $(git -C "$target_dir" log -1 --format=%s)"
+
+if [ "$service" = devops ]; then
+  docker compose up -d --build --remove-orphans
+else
+  docker compose up -d --build "$service"
+fi
 
 # Optional health check: set HEALTHCHECK_URL=http://127.0.0.1:<port>/<path> in .env.
 health_url=$(sed -n 's/^HEALTHCHECK_URL=//p' .env | tail -n 1 | tr -d "\"'\r")

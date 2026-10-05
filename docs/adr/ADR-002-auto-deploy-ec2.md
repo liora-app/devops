@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — 2026-10-05
+Superseded by ADR-004 — 2026-10-05
 
 ## Context
 

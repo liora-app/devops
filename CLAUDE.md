@@ -1,10 +1,14 @@
-# ai-psychology — правила для AI-асистентів
+# liora-app / devops — правила для AI-асистентів
 
 Цей файл завантажується в Claude / Cursor / Copilot у цьому репо. Прочитай до того, як щось пропонувати.
 
+`devops` — центральний репо організації `liora-app` (ADR-003): деплой, спільний CI
+(reusable workflows), ADR і runbooks для **всіх** репо (`server`, `web-client`, `mobile-client`, `tests`).
+Зміна в `reusable-*.yml` одразу діє в усіх репо (`uses: …@main`) — тільки через PR із зеленим CI.
+
 ## Продукт
 
-AI-психологія. Опис продукту, користувачі й межі — TBD (зафіксувати в ADR разом зі стеком).
+**Liora** — AI-аватар психолога. Опис продукту, користувачі й межі — TBD (зафіксувати в ADR разом зі стеком).
 
 ## Стек
 
@@ -14,7 +18,9 @@ AI-психологія. Опис продукту, користувачі й м
 
 ## Структура
 
-- `.github/` — CI, шаблони issue/PR, dependabot, CODEOWNERS.
+- `.github/workflows/reusable-*.yml` — спільний CI організації; `deploy.yml` — деплой (ADR-004).
+- `.github/` — також шаблони issue/PR, dependabot, CODEOWNERS (копії є в кожному репо).
+- `deploy/deploy.sh` — виконується на сервері.
 - `docs/adr/` — архітектурні рішення (`ADR-NNN-slug.md`, шаблон у `docs/adr/README.md`).
 - `docs/research/` — дослідження з джерелами; `docs/runbooks/` — інструкції «що робити, коли X».
 
@@ -27,16 +33,18 @@ AI-психологія. Опис продукту, користувачі й м
 
 ## Деплой
 
-- Merge у `main` → `.github/workflows/deploy.yml` → SSH на EC2 → `deploy/deploy.sh`
-  (`docker compose up -d --build` на хості). Рішення — ADR-002, налаштування — `docs/runbooks/deploy.md`.
-- Вмикається змінною `DEPLOY_ENABLED=true`; відкат — `gh workflow run deploy.yml -f ref=<sha>`.
+- `server`/`web-client` merge у `main` → `repository_dispatch` `{service, sha}` → `deploy.yml` → SSH на EC2 →
+  `deploy/deploy.sh <service>` (`docker compose up -d --build` на хості). Рішення — ADR-004,
+  налаштування — `docs/runbooks/deploy.md`.
+- Вмикається repo-variable `DEPLOY_ENABLED=true` (у `devops`, `server`, `web-client`); відкат —
+  `gh workflow run deploy.yml -f service=<s> -f sha=<sha>`. Org-level secrets на Free недоступні private-репо.
 - `.env` прода живе тільки на хості. Нова змінна → `.env.example` + runbook.
 - Хвилини Actions обмежені (Free, private): не додавай jobs і тригерів без потреби, образи
   в Actions не збирай.
 
 ## Definition of Done
 
-1. CI зелений (`pre-commit`, `gitleaks`, `PR title`).
+1. CI зелений (`checks / pre-commit + gitleaks`, `PR title`).
 2. Секція «How to verify» в PR містить реальні команди й результат.
 3. Нові змінні оточення — у `.env.example`.
 4. Рішення, що змінює архітектуру чи домовленості, — новий ADR у тому ж PR.

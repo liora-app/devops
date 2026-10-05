@@ -1,10 +1,15 @@
 # Deploy runbook (AWS EC2)
 
-Як працює: merge у `main` → `.github/workflows/deploy.yml` → SSH на хост →
-`git reset --hard <sha>` у `/opt/ai-psychology` → `deploy/deploy.sh` →
-`docker compose up -d --build`. Чому так — [ADR-002](../adr/ADR-002-auto-deploy-ec2.md).
+Як працює ([ADR-004](../adr/ADR-004-deploy-via-devops-dispatch.md)):
 
-Поки не виконано крок 4, workflow має статус `skipped` і хвилин не витрачає.
+- merge у `main` репо `server` або `web-client` → `deploy-dispatch.yml` → `repository_dispatch`
+  у `devops` з `{service, sha}`;
+- `devops/.github/workflows/deploy.yml` → SSH на хост → `git reset --hard <sha>` у
+  `/opt/liora/<service>` → `devops/deploy/deploy.sh <service>` →
+  `docker compose up -d --build <service>`;
+- merge у сам `devops` перезбирає весь стек.
+
+Поки не виконано крок 5, усі deploy-jobs мають статус `skipped` і хвилин не витрачають.
 
 ## Prerequisites
 
@@ -20,96 +25,116 @@
 curl -fsSL https://get.docker.com | sudo sh          # Docker Engine + compose plugin
 sudo adduser --disabled-password --gecos "" deploy
 sudo usermod -aG docker deploy
-sudo install -d -o deploy -g deploy /opt/ai-psychology
+sudo install -d -o deploy -g deploy /opt/liora
 ```
 
-## 2. Хост → GitHub: read-only deploy key (клон private-репо)
+## 2. Хост → GitHub: deploy key на кожне репо
+
+GitHub не дозволяє один deploy key на кілька репо, тому заводимо три ключі й три host-aliases.
 
 ```bash
 sudo -iu deploy
-ssh-keygen -t ed25519 -N "" -C "ai-psychology-host-pull" -f ~/.ssh/github_pull
-cat ~/.ssh/github_pull.pub
-cat >> ~/.ssh/config <<'EOF'
-Host github.com
-  IdentityFile ~/.ssh/github_pull
-  IdentitiesOnly yes
-EOF
-```
-
-Скопіюй вивід `cat` (рядок `ssh-ed25519 …`) → GitHub: репо → Settings → Deploy keys → Add
-(**без** «Allow write access»). Або з локальної машини, спершу забравши `.pub` з хоста:
-
-```bash
-scp ubuntu@<host>:/home/deploy/.ssh/github_pull.pub .    # або: ssh ubuntu@<host> 'sudo cat /home/deploy/.ssh/github_pull.pub' > github_pull.pub
-GH_TOKEN=$(gh auth token --user s1ronw) gh repo deploy-key add github_pull.pub -R s1ronw/ai-psychology -t ec2-pull
-```
-
-(`scp` під `ubuntu` спрацює, лише якщо `/home/deploy` читабельний для нього; інакше — варіант із `sudo cat`.)
-
-Далі на хості:
-
-```bash
+for repo in devops server web-client; do
+  ssh-keygen -t ed25519 -N "" -C "liora-host-$repo" -f ~/.ssh/gh_$repo
+  printf 'Host gh-%s\n  HostName github.com\n  User git\n  IdentityFile ~/.ssh/gh_%s\n  IdentitiesOnly yes\n\n' "$repo" "$repo" >> ~/.ssh/config
+done
 ssh-keyscan github.com >> ~/.ssh/known_hosts
-git clone git@github.com:s1ronw/ai-psychology.git /opt/ai-psychology
+for repo in devops server web-client; do echo "== $repo"; cat ~/.ssh/gh_$repo.pub; done
+```
+
+Кожен `.pub` → GitHub: `liora-app/<repo>` → Settings → Deploy keys → Add
+(**без** «Allow write access»). Або з локальної машини, вставивши вивід у файли `gh_<repo>.pub`:
+
+```bash
+export GH_TOKEN=$(gh auth token --user s1ronw)
+for repo in devops server web-client; do
+  gh repo deploy-key add gh_$repo.pub -R liora-app/$repo -t ec2-pull
+done
+```
+
+Далі на хості (під `deploy`):
+
+```bash
+for repo in devops server web-client; do
+  git clone gh-$repo:liora-app/$repo.git /opt/liora/$repo
+done
 ```
 
 ## 3. Хост: `.env`
 
-`/opt/ai-psychology/.env` створюєш руками на хості, у git він не потрапляє. Шаблон —
-`.env.example`. Для health-check після деплою додай:
+`/opt/liora/devops/.env` створюєш руками на хості, у git він не потрапляє. Його читає
+`compose.yaml` з `devops`. Шаблон — `devops/.env.example`. Для health-check після деплою додай:
 
 ```
 HEALTHCHECK_URL=http://127.0.0.1:<port>/<health-path>
 ```
 
-## 4. GitHub Actions → хост: ключ і змінні
+## 4. `devops` → хост: SSH-ключ Actions
 
 Локально (окремий ключ тільки для деплою):
 
 ```bash
-ssh-keygen -t ed25519 -N "" -C "ai-psychology-actions-deploy" -f deploy_actions
-# публічний — у authorized_keys користувача deploy. Під deploy ще не зайти
-# (створений без пароля й ключа), тому кладемо через AWS-користувача ubuntu:
+ssh-keygen -t ed25519 -N "" -C "liora-actions-deploy" -f deploy_actions
+# Під deploy ще не зайти (без пароля й ключа), тому кладемо ключ через AWS-користувача ubuntu:
 ssh ubuntu@<host> "sudo -H -u deploy sh -c 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys'" < deploy_actions.pub
 ssh -i deploy_actions deploy@<host> 'docker ps'      # перевірка: вхід є, docker без sudo
 
-export GH_TOKEN=$(gh auth token --user s1ronw); R=s1ronw/ai-psychology
+export GH_TOKEN=$(gh auth token --user s1ronw); R=liora-app/devops
 gh secret set DEPLOY_HOST        -R $R --body "<elastic-ip-or-dns>"
 gh secret set DEPLOY_USER        -R $R --body "deploy"
 gh secret set DEPLOY_SSH_KEY     -R $R < deploy_actions
 ssh-keyscan -t ed25519 <host> | gh secret set DEPLOY_KNOWN_HOSTS -R $R
-gh variable set DEPLOY_PATH      -R $R --body "/opt/ai-psychology"   # необовʼязково, це дефолт
-gh variable set DEPLOY_ENABLED   -R $R --body "true"
 rm deploy_actions deploy_actions.pub
 ```
 
-`DEPLOY_PORT` (variable) — тільки якщо SSH не на 22.
+`DEPLOY_ROOT` (за замовчуванням `/opt/liora`) і `DEPLOY_PORT` (якщо SSH не на 22) —
+необовʼязкові variables у `devops`.
 
-## 5. Перший деплой і перевірка
+## 5. `server` / `web-client` → `devops`: dispatch-токен і ввімкнення
+
+Org-level secrets на Free недоступні private-репо, тому токен кладемо в кожен репо окремо.
+
+1. GitHub → Settings → Developer settings → Fine-grained tokens → Generate:
+   Resource owner **liora-app**, Repository access **Only `devops`**,
+   Permissions → **Contents: Read and write**. Термін дії: рік, у календар — нагадування ротувати.
+   (Якщо організація вимагає approval fine-grained токенів — схвали в org Settings → Personal access tokens.)
+2. Кладемо токен і вмикаємо деплой:
 
 ```bash
-gh workflow run deploy.yml -R s1ronw/ai-psychology
-gh run watch -R s1ronw/ai-psychology $(gh run list -R s1ronw/ai-psychology --workflow deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+export GH_TOKEN=$(gh auth token --user s1ronw)
+for repo in server web-client; do
+  gh secret set DEVOPS_DISPATCH_TOKEN -R liora-app/$repo     # вставити токен
+  gh variable set DEPLOY_ENABLED      -R liora-app/$repo --body "true"
+done
+gh variable set DEPLOY_ENABLED -R liora-app/devops --body "true"
 ```
 
-Поки в репо нема `compose.yaml`, лог закінчиться рядком «nothing to deploy» — це успіх.
+## 6. Перший деплой і перевірка
+
+```bash
+export GH_TOKEN=$(gh auth token --user s1ronw); R=liora-app/devops
+gh workflow run deploy.yml -R $R -f service=devops
+gh run watch -R $R $(gh run list -R $R --workflow deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId')
+```
+
+Поки в `devops` нема `compose.yaml`, лог закінчиться рядком «nothing to deploy». Це успіх.
 
 ## Rollback
 
 ```bash
-gh workflow run deploy.yml -R s1ronw/ai-psychology -f ref=<previous-sha>
+gh workflow run deploy.yml -R liora-app/devops -f service=server -f sha=<previous-sha>
 ```
 
-Наступний merge у `main` знову задеплоїть `main`.
+Наступний merge у `main` цього репо знову задеплоїть його `main`.
 
 ## Вимкнути деплой
 
 ```bash
-gh variable set DEPLOY_ENABLED -R s1ronw/ai-psychology --body "false"
+gh variable set DEPLOY_ENABLED -R liora-app/devops --body "false"   # зупиняє все
 ```
 
 ## Open items
 
-- Перехід з SSH на AWS SSM через OIDC (закритий порт 22, без ключів у GitHub) — коли зʼявиться
-  прод із даними користувачів (ADR-002).
-- TLS і reverse proxy — разом зі стеком.
+- Перехід з SSH на AWS SSM через OIDC — коли зʼявиться прод із даними користувачів (ADR-004).
+- TLS і reverse proxy — разом зі стеком (`compose.yaml` у `devops`).
+- Ротація `DEVOPS_DISPATCH_TOKEN` до кінця терміну дії.
