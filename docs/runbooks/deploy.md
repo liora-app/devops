@@ -36,12 +36,15 @@ Host github.com
 EOF
 ```
 
-Публічний ключ → GitHub: репо → Settings → Deploy keys → Add (**без** «Allow write access»).
-Або з локальної машини:
+Скопіюй вивід `cat` (рядок `ssh-ed25519 …`) → GitHub: репо → Settings → Deploy keys → Add
+(**без** «Allow write access»). Або з локальної машини, спершу забравши `.pub` з хоста:
 
 ```bash
+scp ubuntu@<host>:/home/deploy/.ssh/github_pull.pub .    # або: ssh ubuntu@<host> 'sudo cat /home/deploy/.ssh/github_pull.pub' > github_pull.pub
 GH_TOKEN=$(gh auth token --user s1ronw) gh repo deploy-key add github_pull.pub -R s1ronw/ai-psychology -t ec2-pull
 ```
+
+(`scp` під `ubuntu` спрацює, лише якщо `/home/deploy` читабельний для нього; інакше — варіант із `sudo cat`.)
 
 Далі на хості:
 
@@ -65,8 +68,10 @@ HEALTHCHECK_URL=http://127.0.0.1:<port>/<health-path>
 
 ```bash
 ssh-keygen -t ed25519 -N "" -C "ai-psychology-actions-deploy" -f deploy_actions
-# публічний — на хост:
-ssh deploy@<host> 'cat >> ~/.ssh/authorized_keys' < deploy_actions.pub
+# публічний — у authorized_keys користувача deploy. Під deploy ще не зайти
+# (створений без пароля й ключа), тому кладемо через AWS-користувача ubuntu:
+ssh ubuntu@<host> "sudo -H -u deploy sh -c 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys'" < deploy_actions.pub
+ssh -i deploy_actions deploy@<host> 'docker ps'      # перевірка: вхід є, docker без sudo
 
 export GH_TOKEN=$(gh auth token --user s1ronw); R=s1ronw/ai-psychology
 gh secret set DEPLOY_HOST        -R $R --body "<elastic-ip-or-dns>"
