@@ -1,10 +1,15 @@
 # Як вносити зміни
 
+Правила єдині для всіх репо організації `liora-app`: `devops`, `server`, `web-client`,
+`mobile-client`, `tests` ([ADR-003](docs/adr/ADR-003-org-and-repos.md)). Цей файл — канонічний;
+в інших репо README посилається сюди.
+
 ## Потік роботи
 
 1. **Issue** — кожна задача починається з issue (форма: bug / feature / task).
-   Issue з форми сам потрапляє на дошку «ai-psychology»; розбери його в **Backlog** або
-   **Todo** і постав Priority / Size.
+   Issue відкривай у тому репо, де буде зміна. Issue з форми сам потрапляє на дошку організації
+   «Liora»; розбери його в **Backlog** або **Todo** і постав Priority / Size.
+   Зміна на кілька репо (наприклад API + UI) — один issue, по PR у кожному репо з `Refs <org>/<repo>#N`.
 2. **Гілка** від свіжого `main`:
 
    ```
@@ -45,7 +50,8 @@
 На free-плані у private-репо немає branch protection, тому захист — на боці процесу:
 
 - локальний хук `no-commit-to-branch` не дає комітити в `main`;
-- CI (`pre-commit`, `gitleaks`, `PR title`) запускається на кожному PR;
+- CI (`checks / pre-commit + gitleaks`, `PR title`) запускається на кожному PR — спільний для
+  всіх репо, живе в `devops/.github/workflows/reusable-*.yml`;
 - мерджимо тільки зелені PR.
 
 ## Секрети

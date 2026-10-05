@@ -1,19 +1,16 @@
 name: CI
 
-# Minutes budget: a private repo on GitHub Free gets 2,000 Actions minutes/month,
-# and every job is billed rounded UP to a whole minute. Hence: one job instead of
-# several, PRs only (main is not re-checked after a squash-merge of a green PR),
-# cached hook environments. The local pre-commit hooks are the first line.
+# PRs only, plus main when the hook set or the shared workflow changes — that
+# re-seeds the pre-commit cache every PR can restore (a cache saved on a PR ref
+# is visible to that PR only).
 on:
   pull_request:
-  # Caches saved on a PR ref are visible to that PR only; a cache saved on main
-  # is visible to every PR. So run on main only when the hook set changes —
-  # that re-seeds the cache (cold run ~60s → warm ~20s).
   push:
     branches: [main]
     paths:
       - ".pre-commit-config.yaml"
       - ".github/workflows/ci.yml"
+      - ".github/workflows/reusable-checks.yml"
   workflow_dispatch:
 
 permissions:
@@ -25,34 +22,4 @@ concurrency:
 
 jobs:
   checks:
-    name: pre-commit + gitleaks
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: write # gitleaks comments on the offending PR line
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0 # gitleaks scans the full history
-
-      # setup-uv publishes only full version tags (no floating v10) — Dependabot bumps it.
-      - uses: astral-sh/setup-uv@v10.2.0
-
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/pre-commit
-          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
-
-      - name: pre-commit (all files)
-        # Same hooks and revs as local (.pre-commit-config.yaml).
-        # no-commit-to-branch guards local commits only; the gitleaks hook scans
-        # staged changes only — the full-history scan is the next step.
-        env:
-          SKIP: no-commit-to-branch,gitleaks
-        run: uvx pre-commit run --all-files --show-diff-on-failure
-
-      - name: gitleaks (full history)
-        uses: gitleaks/gitleaks-action@v3
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    uses: ./.github/workflows/reusable-checks.yml

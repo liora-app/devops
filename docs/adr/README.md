@@ -1,13 +1,16 @@
 # Architecture Decision Records (ADRs)
 
-Короткі записи архітектурних рішень і їхнього обґрунтування.
+Короткі записи архітектурних рішень і їхнього обґрунтування — для **всієї організації**
+`liora-app` (ADR-003). Рішення лише одного репо можуть жити в його `docs/adr`.
 Нове рішення — новий файл із наступним номером: `ADR-NNN-short-slug.md`.
 Застаріле ADR не видаляємо: лишається в індексі зі статусом `Superseded by ADR-NNN`.
 
 | # | Title | Status |
 |---|---|---|
-| 001 | [Організація репозиторію](ADR-001-repo-organization.md) | Accepted |
-| 002 | [Автодеплой на AWS EC2: збірка на хості, SSH](ADR-002-auto-deploy-ec2.md) | Accepted |
+| 001 | [Організація репозиторію](ADR-001-repo-organization.md) | Superseded by ADR-003 (частково) |
+| 002 | [Автодеплой на AWS EC2: збірка на хості, SSH](ADR-002-auto-deploy-ec2.md) | Superseded by ADR-004 |
+| 003 | [Організація `liora-app` з окремими репо](ADR-003-org-and-repos.md) | Accepted |
+| 004 | [Деплой через `devops`: dispatch → SSH → збірка на хості](ADR-004-deploy-via-devops-dispatch.md) | Accepted |
 
 ## Template
 

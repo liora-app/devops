@@ -2,7 +2,7 @@ name: Task
 description: Технічна задача — chore, refactor, docs, CI, дослідження
 title: "chore: "
 labels: [chore]
-projects: ["s1ronw/1"]
+projects: ["liora-app/1"]
 body:
   - type: textarea
     id: what

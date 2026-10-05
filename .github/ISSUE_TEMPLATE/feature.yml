@@ -2,7 +2,7 @@ name: Feature
 description: Нова можливість або зміна поведінки
 title: "feat: "
 labels: [enhancement]
-projects: ["s1ronw/1"]
+projects: ["liora-app/1"]
 body:
   - type: textarea
     id: problem

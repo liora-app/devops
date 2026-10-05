@@ -1,12 +1,18 @@
 name: Deploy
 
-# Merge to main → SSH to the EC2 host → reset the checkout to the merged commit →
-# deploy/deploy.sh builds and starts the stack ON THE HOST (no image build here:
-# a deploy costs ~1 billed minute). Setup: docs/runbooks/deploy.md.
+# One deploy pipeline for the whole org (ADR-004):
+#   server / web-client merge to main → their deploy-dispatch.yml sends
+#   repository_dispatch {service, sha} here → SSH to the EC2 host → reset that
+#   service's checkout to the sha → deploy/deploy.sh builds and starts it ON THE
+#   HOST (no image build in Actions: ~1 billed minute).
+# A merge to devops itself redeploys the whole stack (compose / script changes).
+# Setup: docs/runbooks/deploy.md.
 #
 # Dormant until the server exists: with vars.DEPLOY_ENABLED != 'true' the job is
 # skipped — no runner starts, no minutes are billed.
 on:
+  repository_dispatch:
+    types: [deploy]
   push:
     branches: [main]
     paths-ignore:
@@ -15,8 +21,13 @@ on:
       - ".github/ISSUE_TEMPLATE/**"
   workflow_dispatch:
     inputs:
-      ref:
-        description: "Commit SHA to deploy (rollback). Empty = current main."
+      service:
+        description: "What to (re)deploy"
+        type: choice
+        options: [server, web-client, devops]
+        default: devops
+      sha:
+        description: "Commit SHA of that repo (rollback). Empty = its current main."
         required: false
         default: ""
 
@@ -32,21 +43,28 @@ jobs:
   deploy:
     if: vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-slim
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
-      DEPLOY_SHA: ${{ inputs.ref || github.sha }}
+      SERVICE: ${{ github.event.client_payload.service || inputs.service || 'devops' }}
+      DEPLOY_REF: ${{ github.event.client_payload.sha || inputs.sha || (github.event_name == 'push' && github.sha) || '' }}
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
       DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
-      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/ai-psychology' }}
+      DEPLOY_ROOT: ${{ vars.DEPLOY_ROOT || '/opt/liora' }}
     steps:
       - name: Validate inputs
         run: |
-          case "$DEPLOY_SHA" in
-            *[!0-9a-f]* | "") echo "::error::ref must be a commit SHA (hex), got: $DEPLOY_SHA"; exit 1 ;;
+          case "$SERVICE" in
+            server | web-client | devops) ;;
+            *) echo "::error::unknown service: $SERVICE"; exit 1 ;;
           esac
-          if [ "${#DEPLOY_SHA}" -lt 7 ]; then
-            echo "::error::ref must be at least 7 hex chars"; exit 1
+          if [ -n "$DEPLOY_REF" ]; then
+            case "$DEPLOY_REF" in
+              *[!0-9a-f]*) echo "::error::sha must be a hex commit SHA, got: $DEPLOY_REF"; exit 1 ;;
+            esac
+            if [ "${#DEPLOY_REF}" -lt 7 ]; then
+              echo "::error::sha must be at least 7 hex chars"; exit 1
+            fi
           fi
           for name in DEPLOY_HOST DEPLOY_USER; do
             eval "value=\${$name}"
@@ -71,9 +89,15 @@ jobs:
           printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
-      - name: Deploy ${{ env.DEPLOY_SHA }}
+      - name: Deploy ${{ env.SERVICE }} ${{ env.DEPLOY_REF }}
+        # Update the target checkout first, then run deploy.sh from devops — so a
+        # devops deploy never rewrites the script while it is executing.
         run: |
           ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" \
             -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            "set -eu; cd '$DEPLOY_PATH' && git fetch --quiet origin && git reset --hard '$DEPLOY_SHA' && sh deploy/deploy.sh"
+            "set -eu
+             cd '$DEPLOY_ROOT/$SERVICE'
+             git fetch --quiet origin
+             git reset --hard '${DEPLOY_REF:-origin/main}'
+             sh '$DEPLOY_ROOT/devops/deploy/deploy.sh' '$SERVICE'"

@@ -1,53 +1,60 @@
-# ai-psychology
+# devops — liora-app
 
-> AI-психологія. Опис продукту — TBD: зафіксувати в `docs/adr/` разом із вибором стеку.
+> **Liora** — AI-аватар психолога. Опис продукту — TBD (в ADR разом зі стеком).
+
+Це центральний репо організації [`liora-app`](https://github.com/liora-app): тут
+лежать деплой, спільний CI і рішення для всіх репо ([ADR-003](docs/adr/ADR-003-org-and-repos.md)).
+
+## Репо організації
+
+| Репо | Що там |
+|---|---|
+| **devops** (цей) | Compose і деплой на AWS EC2, reusable workflows, ADR, runbooks, CONTRIBUTING |
+| [server](https://github.com/liora-app/server) | Backend |
+| [web-client](https://github.com/liora-app/web-client) | Web frontend |
+| [mobile-client](https://github.com/liora-app/mobile-client) | Мобільний застосунок (Google Play / App Store) |
+| [tests](https://github.com/liora-app/tests) | E2E-, performance- і API-тести, тест-документація |
+
+Задачі всіх репо ведуться на одній дошці організації — **GitHub Projects «Liora»**.
 
 ## Статус
 
-Каркас репозиторію: процес, CI, автодеплой і документація вже налаштовані, стек ще не обраний.
-Стек обирається наступним ADR у `docs/adr/`, до цього коду в репо немає.
-Автодеплой на AWS EC2 чекає на сервер — [docs/runbooks/deploy.md](docs/runbooks/deploy.md).
+Стек не обраний, тому коду ще немає. Процес, CI й автодеплой уже налаштовані.
+Деплой чекає на сервер — [docs/runbooks/deploy.md](docs/runbooks/deploy.md).
 
 ## Структура
 
 ```
 .
 ├── .github/
-│   ├── ISSUE_TEMPLATE/        # форми: bug / feature / task
+│   ├── ISSUE_TEMPLATE/              # форми: bug / feature / task → дошка організації
 │   ├── workflows/
-│   │   ├── ci.yml             # на PR: pre-commit на всіх файлах + gitleaks по всій історії
-│   │   ├── deploy.yml         # merge у main → SSH на EC2 → deploy/deploy.sh (спить до DEPLOY_ENABLED)
-│   │   └── pr-title.yml       # назва PR — Conventional Commits
+│   │   ├── reusable-checks.yml      # спільний CI: pre-commit + gitleaks (викликають усі репо)
+│   │   ├── reusable-pr-title.yml    # спільна перевірка назви PR (Conventional Commits)
+│   │   ├── ci.yml / pr-title.yml    # те саме для самого devops
+│   │   └── deploy.yml               # dispatch від server/web-client → SSH на EC2 (спить до DEPLOY_ENABLED)
 │   ├── CODEOWNERS
-│   ├── dependabot.yml         # оновлення GitHub Actions раз на місяць
+│   ├── dependabot.yml               # оновлення GitHub Actions раз на місяць
 │   └── pull_request_template.md
 ├── deploy/
-│   └── deploy.sh              # виконується на сервері: docker compose up -d --build + health check
+│   └── deploy.sh                    # виконується на сервері: docker compose up -d --build <service>
 ├── docs/
-│   ├── adr/                   # Architecture Decision Records
-│   ├── research/              # дослідження, порівняння, нотатки з джерелами
-│   └── runbooks/              # як діяти в конкретній ситуації
-├── .editorconfig
-├── .gitattributes             # LF у репо, також на Windows
-├── .gitleaks.toml
+│   ├── adr/                         # Architecture Decision Records для всієї організації
+│   ├── research/
+│   └── runbooks/                    # deploy.md — налаштування EC2, секрети, відкат
 ├── .pre-commit-config.yaml
-├── CLAUDE.md                  # правила для AI-асистентів у цьому репо
-└── CONTRIBUTING.md            # гілки, коміти, PR, дошка
+├── CLAUDE.md
+└── CONTRIBUTING.md                  # процес для всіх репо організації
 ```
 
-## Швидкий старт
+## Швидкий старт (усі репо поруч, як `mapiqo/`)
 
 ```bash
-git clone https://github.com/s1ronw/ai-psychology.git
-cd ai-psychology
-pre-commit install            # pre-commit + commit-msg хуки
-pre-commit run --all-files    # перевірка, що все зелене
+mkdir liora && cd liora
+for r in devops server web-client mobile-client tests; do
+  gh repo clone liora-app/$r
+  (cd $r && pre-commit install)
+done
 ```
 
-Потрібно: `git`, `pre-commit` (`uv tool install pre-commit` або `pipx install pre-commit`).
-
-## Як ми працюємо
-
-- Задачі — **Issues** + дошка **GitHub Projects** «ai-psychology».
-- Кожна зміна — гілка `type/<issue>-slug` → PR → squash-merge у `main`.
-- Деталі — [CONTRIBUTING.md](CONTRIBUTING.md). Архітектурні рішення — [docs/adr](docs/adr/README.md).
+Потрібно: `git`, `gh`, `pre-commit` (`uv tool install pre-commit`).
