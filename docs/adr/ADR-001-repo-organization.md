@@ -27,6 +27,9 @@ Code Security / Secret Protection. Draft PR недоступні.
 - **CI** (`.github/workflows/`): `pre-commit` на всіх файлах (ті самі хуки, що локально),
   `gitleaks` по всій історії (gitleaks-action — ліцензія для персонального акаунта не
   потрібна), `PR title` за Conventional Commits.
+  **Бюджет хвилин**: Free дає private-репо 2 000 хв/міс, кожен job округлюється вгору до
+  хвилини — тому один job на PR (не на `push` у `main`), кеш хук-середовищ, `PR title` без
+  `synchronize` на `ubuntu-slim`, Dependabot раз на місяць одним згрупованим PR.
 - **Секрети**: замість платного secret scanning — gitleaks локально (staged) і в CI (історія).
 - **Залежності**: Dependabot alerts (безкоштовні для private) + version updates для GitHub
   Actions; нові екосистеми додаються разом зі стеком.
@@ -40,7 +43,8 @@ Code Security / Secret Protection. Draft PR недоступні.
 - (+) Той самий процес, що в Mapiqo й на роботі, без платного плану.
 - (+) Локальні хуки й CI використовують одні й ті ж ревізії (`.pre-commit-config.yaml`).
 - (−) Нічого не заважає серверно запушити в `main` в обхід хуків — захист тримається на
-  дисципліні. Мітигація: CI на `push` у `main` теж запускається і покаже порушення.
+  дисципліні. Мітигація: локальний `no-commit-to-branch`; CI на `push` у `main` свідомо не
+  ганяємо заради хвилин — `main` отримує тільки squash-merge зелених PR.
 - (−) CODEOWNERS не створює автоматичних запитів на ревʼю, поки репо private на Free.
 
 ## Alternatives considered

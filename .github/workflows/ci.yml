@@ -1,9 +1,11 @@
 name: CI
 
+# Minutes budget: a private repo on GitHub Free gets 2,000 Actions minutes/month,
+# and every job is billed rounded UP to a whole minute. Hence: one job instead of
+# several, PRs only (main is not re-checked after a squash-merge of a green PR),
+# cached hook environments. The local pre-commit hooks are the first line.
 on:
   pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,36 +16,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  pre-commit:
-    name: pre-commit (all files)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v7
-
-      # setup-uv publishes only full version tags (no floating v10) — Dependabot bumps it.
-      - uses: astral-sh/setup-uv@v10.2.0
-
-      - name: Run pre-commit hooks
-        # Same hooks and revs as local (.pre-commit-config.yaml).
-        # no-commit-to-branch guards local commits only (CI runs on main after merge);
-        # gitleaks' hook scans staged changes only — the full-history scan is the job below.
-        env:
-          SKIP: no-commit-to-branch,gitleaks
-        run: uvx pre-commit run --all-files --show-diff-on-failure
-
-  gitleaks:
-    name: gitleaks (full history)
+  checks:
+    name: pre-commit + gitleaks
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: write
+      pull-requests: write # gitleaks comments on the offending PR line
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: 0 # gitleaks scans the full history
 
-      - uses: gitleaks/gitleaks-action@v3
+      # setup-uv publishes only full version tags (no floating v10) — Dependabot bumps it.
+      - uses: astral-sh/setup-uv@v10.2.0
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: pre-commit (all files)
+        # Same hooks and revs as local (.pre-commit-config.yaml).
+        # no-commit-to-branch guards local commits only; the gitleaks hook scans
+        # staged changes only — the full-history scan is the next step.
+        env:
+          SKIP: no-commit-to-branch,gitleaks
+        run: uvx pre-commit run --all-files --show-diff-on-failure
+
+      - name: gitleaks (full history)
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
