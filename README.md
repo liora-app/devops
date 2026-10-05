@@ -14,10 +14,10 @@
 ├── .github/
 │   ├── ISSUE_TEMPLATE/        # форми: bug / feature / task
 │   ├── workflows/
-│   │   ├── ci.yml             # pre-commit на всіх файлах + gitleaks по всій історії
+│   │   ├── ci.yml             # на PR: pre-commit на всіх файлах + gitleaks по всій історії
 │   │   └── pr-title.yml       # назва PR — Conventional Commits
 │   ├── CODEOWNERS
-│   ├── dependabot.yml         # оновлення GitHub Actions щотижня
+│   ├── dependabot.yml         # оновлення GitHub Actions раз на місяць
 │   └── pull_request_template.md
 ├── docs/
 │   ├── adr/                   # Architecture Decision Records

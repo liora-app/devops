@@ -4,8 +4,8 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
-      day: monday
+      # Monthly + one grouped PR: each Dependabot PR costs CI minutes.
+      interval: monthly
     open-pull-requests-limit: 5
     labels:
       - dependencies
