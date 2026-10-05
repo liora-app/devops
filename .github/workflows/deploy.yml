@@ -1,0 +1,79 @@
+name: Deploy
+
+# Merge to main → SSH to the EC2 host → reset the checkout to the merged commit →
+# deploy/deploy.sh builds and starts the stack ON THE HOST (no image build here:
+# a deploy costs ~1 billed minute). Setup: docs/runbooks/deploy.md.
+#
+# Dormant until the server exists: with vars.DEPLOY_ENABLED != 'true' the job is
+# skipped — no runner starts, no minutes are billed.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".github/ISSUE_TEMPLATE/**"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit SHA to deploy (rollback). Empty = current main."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+# Never run two deploys at once, and never cancel one half-way.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-slim
+    timeout-minutes: 10
+    env:
+      DEPLOY_SHA: ${{ inputs.ref || github.sha }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/ai-psychology' }}
+    steps:
+      - name: Validate inputs
+        run: |
+          case "$DEPLOY_SHA" in
+            *[!0-9a-f]* | "") echo "::error::ref must be a commit SHA (hex), got: $DEPLOY_SHA"; exit 1 ;;
+          esac
+          if [ "${#DEPLOY_SHA}" -lt 7 ]; then
+            echo "::error::ref must be at least 7 hex chars"; exit 1
+          fi
+          for name in DEPLOY_HOST DEPLOY_USER; do
+            eval "value=\${$name}"
+            if [ -z "$value" ]; then
+              echo "::error::secret $name is not set (docs/runbooks/deploy.md)"; exit 1
+            fi
+          done
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_KNOWN_HOSTS" ]; then
+            echo "::error::secrets DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS are required (docs/runbooks/deploy.md)"
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          # Pinned host key — never StrictHostKeyChecking=no.
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Deploy ${{ env.DEPLOY_SHA }}
+        run: |
+          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" \
+            -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "set -eu; cd '$DEPLOY_PATH' && git fetch --quiet origin && git reset --hard '$DEPLOY_SHA' && sh deploy/deploy.sh"

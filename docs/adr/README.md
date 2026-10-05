@@ -7,6 +7,7 @@
 | # | Title | Status |
 |---|---|---|
 | 001 | [Організація репозиторію](ADR-001-repo-organization.md) | Accepted |
+| 002 | [Автодеплой на AWS EC2: збірка на хості, SSH](ADR-002-auto-deploy-ec2.md) | Accepted |
 
 ## Template
 

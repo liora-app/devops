@@ -4,8 +4,9 @@
 
 ## Статус
 
-Каркас репозиторію: процес, CI і документація вже налаштовані, стек ще не обраний.
-Стек обирається окремим ADR (`docs/adr/ADR-002-…`), до цього коду в репо немає.
+Каркас репозиторію: процес, CI, автодеплой і документація вже налаштовані, стек ще не обраний.
+Стек обирається наступним ADR у `docs/adr/`, до цього коду в репо немає.
+Автодеплой на AWS EC2 чекає на сервер — [docs/runbooks/deploy.md](docs/runbooks/deploy.md).
 
 ## Структура
 
@@ -15,10 +16,13 @@
 │   ├── ISSUE_TEMPLATE/        # форми: bug / feature / task
 │   ├── workflows/
 │   │   ├── ci.yml             # на PR: pre-commit на всіх файлах + gitleaks по всій історії
+│   │   ├── deploy.yml         # merge у main → SSH на EC2 → deploy/deploy.sh (спить до DEPLOY_ENABLED)
 │   │   └── pr-title.yml       # назва PR — Conventional Commits
 │   ├── CODEOWNERS
 │   ├── dependabot.yml         # оновлення GitHub Actions раз на місяць
 │   └── pull_request_template.md
+├── deploy/
+│   └── deploy.sh              # виконується на сервері: docker compose up -d --build + health check
 ├── docs/
 │   ├── adr/                   # Architecture Decision Records
 │   ├── research/              # дослідження, порівняння, нотатки з джерелами
