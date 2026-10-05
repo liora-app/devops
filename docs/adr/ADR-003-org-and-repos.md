@@ -29,6 +29,7 @@ Accepted — 2026-10-05. Замінює [ADR-001](ADR-001-repo-organization.md) 
 | `server` | Backend |
 | `web-client` | Web frontend |
 | `mobile-client` | Мобільний застосунок (Google Play / App Store) |
+| `desktop-client` | Десктопний застосунок (Windows / macOS / Linux) — додано 2026-10-05 |
 | `tests` | E2E-, performance- і API-тести (Postman), тест-документація |
 
 - Усі репо private. Процес однаковий (ADR-001): гілки `<type>/<issue>-<slug>`, Conventional
@@ -46,6 +47,9 @@ Accepted — 2026-10-05. Замінює [ADR-001](ADR-001-repo-organization.md) 
   одного репо, можуть лежати в його `docs/adr`.
 - **Мобільні збірки** робимо не на GitHub macOS-раннерах (вони рахуються з множником ×10 від
   хвилин Linux), а через EAS Build або Fastlane на зовнішніх білдерах. Рішення — окремим ADR разом зі стеком.
+- **Десктопні збірки** (інсталятори Windows / macOS / Linux) так само не ганяємо на GitHub
+  Windows/macOS-раннерах без окремого рішення: тариф $0.010 і $0.062 за хвилину проти $0.006 у Linux.
+  Підпис коду й нотаризація — секрети поза репо; канал розповсюдження — ADR разом зі стеком.
 
 ## Consequences
 

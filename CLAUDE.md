@@ -3,7 +3,7 @@
 Цей файл завантажується в Claude / Cursor / Copilot у цьому репо. Прочитай до того, як щось пропонувати.
 
 `devops` — центральний репо організації `liora-app` (ADR-003): деплой, спільний CI
-(reusable workflows), ADR і runbooks для **всіх** репо (`server`, `web-client`, `mobile-client`, `tests`).
+(reusable workflows), ADR і runbooks для **всіх** репо (`server`, `web-client`, `mobile-client`, `desktop-client`, `tests`).
 Зміна в `reusable-*.yml` одразу діє в усіх репо (`uses: …@main`) — тільки через PR із зеленим CI.
 
 ## Продукт
