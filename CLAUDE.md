@@ -25,6 +25,15 @@ AI-психологія. Опис продукту, користувачі й м
 - PR за шаблоном: Summary / Why / How to verify. Merge — squash.
 - Деталі — `CONTRIBUTING.md`.
 
+## Деплой
+
+- Merge у `main` → `.github/workflows/deploy.yml` → SSH на EC2 → `deploy/deploy.sh`
+  (`docker compose up -d --build` на хості). Рішення — ADR-002, налаштування — `docs/runbooks/deploy.md`.
+- Вмикається змінною `DEPLOY_ENABLED=true`; відкат — `gh workflow run deploy.yml -f ref=<sha>`.
+- `.env` прода живе тільки на хості. Нова змінна → `.env.example` + runbook.
+- Хвилини Actions обмежені (Free, private): не додавай jobs і тригерів без потреби, образи
+  в Actions не збирай.
+
 ## Definition of Done
 
 1. CI зелений (`pre-commit`, `gitleaks`, `PR title`).
