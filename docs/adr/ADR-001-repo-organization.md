@@ -28,7 +28,8 @@ Code Security / Secret Protection. Draft PR недоступні.
   `gitleaks` по всій історії (gitleaks-action — ліцензія для персонального акаунта не
   потрібна), `PR title` за Conventional Commits.
   **Бюджет хвилин**: Free дає private-репо 2 000 хв/міс, кожен job округлюється вгору до
-  хвилини — тому один job на PR (не на `push` у `main`), кеш хук-середовищ, `PR title` без
+  хвилини — тому один job на PR (на `push` у `main` — лише коли змінились хуки, щоб
+  пересіяти кеш, видимий усім PR), кеш хук-середовищ, `PR title` без
   `synchronize` на `ubuntu-slim`, Dependabot раз на місяць одним згрупованим PR.
 - **Секрети**: замість платного secret scanning — gitleaks локально (staged) і в CI (історія).
 - **Залежності**: Dependabot alerts (безкоштовні для private) + version updates для GitHub

@@ -6,6 +6,14 @@ name: CI
 # cached hook environments. The local pre-commit hooks are the first line.
 on:
   pull_request:
+  # Caches saved on a PR ref are visible to that PR only; a cache saved on main
+  # is visible to every PR. So run on main only when the hook set changes —
+  # that re-seeds the cache (cold run ~60s → warm ~20s).
+  push:
+    branches: [main]
+    paths:
+      - ".pre-commit-config.yaml"
+      - ".github/workflows/ci.yml"
   workflow_dispatch:
 
 permissions:
