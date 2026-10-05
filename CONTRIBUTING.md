@@ -1,7 +1,7 @@
 # Як вносити зміни
 
 Правила єдині для всіх репо організації `liora-app`: `devops`, `server`, `web-client`,
-`mobile-client`, `tests` ([ADR-003](docs/adr/ADR-003-org-and-repos.md)). Цей файл — канонічний;
+`mobile-client`, `desktop-client`, `tests` ([ADR-003](docs/adr/ADR-003-org-and-repos.md)). Цей файл — канонічний;
 в інших репо README посилається сюди.
 
 ## Потік роботи

@@ -13,6 +13,7 @@
 | [server](https://github.com/liora-app/server) | Backend |
 | [web-client](https://github.com/liora-app/web-client) | Web frontend |
 | [mobile-client](https://github.com/liora-app/mobile-client) | Мобільний застосунок (Google Play / App Store) |
+| [desktop-client](https://github.com/liora-app/desktop-client) | Десктопний застосунок (Windows / macOS / Linux) |
 | [tests](https://github.com/liora-app/tests) | E2E-, performance- і API-тести, тест-документація |
 
 Задачі всіх репо ведуться на одній дошці організації — **GitHub Projects «Liora»**.
@@ -51,7 +52,7 @@
 
 ```bash
 mkdir liora && cd liora
-for r in devops server web-client mobile-client tests; do
+for r in devops server web-client mobile-client desktop-client tests; do
   gh repo clone liora-app/$r
   (cd $r && pre-commit install)
 done
