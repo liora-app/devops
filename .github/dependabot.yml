@@ -5,6 +5,10 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # A Postgres major needs a dump/restore (data lives under /var/lib/postgresql/<major>/docker).
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
     labels:
       - dependencies
     commit-message:

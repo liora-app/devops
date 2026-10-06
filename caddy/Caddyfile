@@ -1,8 +1,18 @@
 # Liora edge (ADR-005). TLS certificates come from Let's Encrypt automatically for SITE_ADDRESS.
 #
-# No `log` directive on purpose: Caddy's access log records full URIs, and query strings such as
-# /api/v1/summaries?q=… carry the user's own words. The API logs metadata only.
+# No access log (no `log` in the site block): it would record full URIs. Caddy's error logger
+# (http.log.error: a 502 while the API restarts, an upstream crash) is always on, so the global
+# default logger strips the query string from request>uri: ?q=… carries the user's own words and
+# ?code=/state= on the OAuth callback belong to a sign-in. The API logs metadata only.
 # No `encode` on /api/*: compressing text/event-stream would buffer the chat stream.
+# Applied on deploy by `caddy reload` (deploy/deploy.sh); this directory is mounted read-only.
+{
+	log default {
+		format filter {
+			request>uri regexp "\?.*$" ""
+		}
+	}
+}
 
 {$SITE_ADDRESS} {
 	header {
@@ -21,6 +31,14 @@
 			# Flush every chunk at once: SSE tokens must not wait in a buffer.
 			flush_interval -1
 		}
+	}
+
+	# A body over max_size is cut here, before the API sees it (with Content-Length or chunked):
+	# answer in the API's error format instead of Caddy's empty 413. Errors the API itself
+	# returns are responses, not Caddy errors, so they pass through unchanged.
+	handle_errors 413 {
+		header Content-Type application/json
+		respond `{"error":{"code":"payload_too_large","message":"Request body is too large"}}` 413
 	}
 
 	# The landing / web app is added here by web-client (ADR-006); until then a placeholder.

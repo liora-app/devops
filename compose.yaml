@@ -20,7 +20,9 @@ services:
     environment:
       SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env, e.g. tryliora.duckdns.org}
     volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # The directory, not the file: git replaces Caddyfile on checkout, and a single-file bind
+      # mount would keep showing the old one. deploy.sh applies changes with `caddy reload`.
+      - ./caddy:/etc/caddy:ro
       - caddy_data:/data
       - caddy_config:/config
 
@@ -85,6 +87,10 @@ services:
       LLM_CHAT_MODEL: ${LLM_CHAT_MODEL:-gemma4:31b}
       LLM_SUMMARY_MODEL: ${LLM_SUMMARY_MODEL:-gemma4:31b}
       LLM_MAX_CONCURRENCY: ${LLM_MAX_CONCURRENCY:-1}
+      LLM_QUEUE_TIMEOUT_S: ${LLM_QUEUE_TIMEOUT_S:-20}
+      LLM_TIMEOUT_S: ${LLM_TIMEOUT_S:-120}
+      LLM_PROVIDER_NAME: ${LLM_PROVIDER_NAME:-Ollama Cloud (Ollama Inc.)}
+      LLM_PROVIDER_COUNTRY: ${LLM_PROVIDER_COUNTRY:-US}
       RATE_LIMIT_TURNS_PER_MIN: ${RATE_LIMIT_TURNS_PER_MIN:-20}
 
 volumes:

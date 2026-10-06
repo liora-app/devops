@@ -308,12 +308,42 @@ curl http://localhost:8088/api/v1/healthz
 
 ## Rollback
 
+Команди на хості виконуй як `deploy` (`sudo -iu deploy`): репо в `/opt/liora` і docker належать
+йому. Спершу перевір, чи відкат перетинає міграцію БД. Ця перевірка правильна лише **до** спроби
+відкату: deploy робить `git reset --hard <sha>`, і після нього вивід завжди порожній.
+
+```bash
+git -C /opt/liora/server diff --stat <previous-sha>..HEAD -- migrations/versions
+```
+
+Якщо вивід не порожній, старий код не знає нової ревізії, і `migrate` впаде. Тоді **до**
+відкату, поки `liora-server:local` ще містить новий код, опусти схему до ревізії старого
+коміту (`down_revision` першої нової міграції):
+
+```bash
+cd /opt/liora/devops && docker compose run --rm migrate alembic downgrade <revision>
+```
+
+Downgrade може видалити дані нових колонок чи таблиць; поки в базі лише синтетика, це
+прийнятно. Далі сам відкат:
+
 ```bash
 export GH_TOKEN=$(gh auth token --user s1ronw)
 gh workflow run deploy.yml -R liora-app/devops -f service=server -f sha=<previous-sha>
 ```
 
 Наступний merge у `main` цього репо знову задеплоїть його `main`.
+
+**Відкат уже впав** (`docker compose ps -a`: `migrate` Exited (1), `server` Created, API дає
+502): HEAD уже на старому sha, а `liora-server:local` зібрано зі старого коду, тож ні перевірка, ні
+downgrade вище не спрацюють. Спершу знову задеплой версію з міграцією — `upgrade head` тоді нічого
+не робить, і `server` підніметься. Її sha видно в `git -C /opt/liora/server reflog -3`:
+
+```bash
+gh workflow run deploy.yml -R liora-app/devops -f service=server -f sha=<sha-з-міграцією>
+```
+
+Далі downgrade і відкат, як описано вище.
 
 ## Вимкнути деплой
 
