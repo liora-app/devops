@@ -47,14 +47,18 @@
 		}
 	}
 
-	# A body over max_size is cut here, before the API sees it (with Content-Length or chunked):
-	# answer in the API's error format instead of Caddy's empty 413. Errors the API itself
-	# returns are responses, not Caddy errors, so they pass through unchanged. The error route
-	# does not run the site's header block, hence the import.
+	# Over 4 MB with Content-Length, the API answers 413 itself (with X-Request-ID). A chunked body
+	# is cut here at max_size instead: answer in the API's error format, not Caddy's empty 413.
+	# Error routes do not run the site's header block, hence the imports.
 	handle_errors 413 {
 		import security_headers
 		header Content-Type application/json
 		respond `{"error":{"code":"payload_too_large","message":"Request body is too large"}}` 413
+	}
+	# Any other error Caddy answers itself (502/504 while the API restarts) keeps its status and
+	# empty body; this route only adds the headers.
+	handle_errors {
+		import security_headers
 	}
 
 	# The landing / web app is added here by web-client (ADR-006); until then a placeholder.
