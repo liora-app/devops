@@ -9,6 +9,14 @@ name: Reusable checks
 # minute): one job does everything; hook environments are cached.
 on:
   workflow_call:
+    inputs:
+      python-tests:
+        # A repo with a Python service opts in with `with: python-tests: true`. Runs the
+        # caller's scripts/ci-test.sh (Postgres in Docker + migrations + pytest) in THIS job,
+        # so no extra job minute is billed. Other repos are unaffected (default false).
+        description: Also run scripts/ci-test.sh of the calling repo
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -38,6 +46,10 @@ jobs:
         env:
           SKIP: no-commit-to-branch,gitleaks
         run: uvx pre-commit run --all-files --show-diff-on-failure
+
+      - name: Python tests (Postgres + pytest)
+        if: inputs.python-tests
+        run: bash scripts/ci-test.sh
 
       - name: gitleaks (full history)
         # The binary, not gitleaks-action: the action needs a paid-form license
