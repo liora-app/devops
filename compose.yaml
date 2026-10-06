@@ -1,0 +1,99 @@
+# Production stack on the EC2 host (ADR-004, ADR-005). Built and started by deploy/deploy.sh:
+#   deploy.sh server  → docker compose up -d --build server   (+ postgres, migrate)
+#   deploy.sh devops  → the whole stack
+# Host layout: /opt/liora/{devops,server}. Values come from /opt/liora/devops/.env (600, never
+# committed); a missing required value fails `compose up` instead of starting half-configured.
+# Only Caddy is published to the world (80/443); everything else stays on 127.0.0.1 or inside
+# the compose network — Docker bypasses the host firewall, the Security Group is the only wall.
+name: liora
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports: # the only public ports; the binds are overridable for a local run only
+      - "${CADDY_HTTP_BIND:-80}:80"
+      - "${CADDY_HTTPS_BIND:-443}:443"
+      - "${CADDY_HTTPS_BIND:-443}:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env, e.g. tryliora.duckdns.org}
+    volumes:
+      # The directory, not the file: git replaces Caddyfile on checkout, and a single-file bind
+      # mount would keep showing the old one. deploy.sh applies changes with `caddy reload`.
+      - ./caddy:/etc/caddy:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: liora
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # Read once by server/db/init/01-roles.sh on an empty volume.
+      LIORA_APP_PASSWORD: ${LIORA_APP_PASSWORD:?set LIORA_APP_PASSWORD in .env}
+      LIORA_MIGRATOR_PASSWORD: ${LIORA_MIGRATOR_PASSWORD:?set LIORA_MIGRATOR_PASSWORD in .env}
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql/18/docker.
+      - pgdata:/var/lib/postgresql
+      - ../server/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d liora"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # One-shot: Alembic as liora_migrator. The API never gets the migrator's credentials.
+  migrate:
+    build: ../server
+    image: liora-server:local
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      MIGRATIONS_DATABASE_URL: postgresql+asyncpg://liora_migrator:${LIORA_MIGRATOR_PASSWORD:?set in .env}@postgres:5432/liora
+
+  server:
+    build: ../server
+    image: liora-server:local
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    ports: # host-side health check (HEALTHCHECK_URL); Caddy reaches it over the network
+      - "127.0.0.1:${SERVER_HOST_PORT:-8000}:8000"
+    environment:
+      APP_ENV: ${APP_ENV:-prod}
+      DATABASE_URL: postgresql+asyncpg://liora_app:${LIORA_APP_PASSWORD:?set in .env}@postgres:5432/liora
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env (openssl rand -hex 32)}
+      LOG_SALT: ${LOG_SALT:?set LOG_SALT in .env (openssl rand -hex 32)}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in .env, e.g. https://tryliora.duckdns.org}
+      WEB_APP_URL: ${WEB_APP_URL:-}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      AUTH_ALLOWED_EMAILS: ${AUTH_ALLOWED_EMAILS:-}
+      AUTH_DEV_LOGIN: ${AUTH_DEV_LOGIN:-false}
+      GOOGLE_CLIENT_ID_WEB: ${GOOGLE_CLIENT_ID_WEB:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
+      POLICY_VERSION: ${POLICY_VERSION:-2026-10-06}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai_compat}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://ollama.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_CHAT_MODEL: ${LLM_CHAT_MODEL:-gemma4:31b}
+      LLM_SUMMARY_MODEL: ${LLM_SUMMARY_MODEL:-gemma4:31b}
+      LLM_MAX_CONCURRENCY: ${LLM_MAX_CONCURRENCY:-1}
+      LLM_QUEUE_TIMEOUT_S: ${LLM_QUEUE_TIMEOUT_S:-20}
+      LLM_TIMEOUT_S: ${LLM_TIMEOUT_S:-120}
+      LLM_PROVIDER_NAME: ${LLM_PROVIDER_NAME:-Ollama Cloud (Ollama Inc.)}
+      LLM_PROVIDER_COUNTRY: ${LLM_PROVIDER_COUNTRY:-US}
+      RATE_LIMIT_TURNS_PER_MIN: ${RATE_LIMIT_TURNS_PER_MIN:-20}
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
