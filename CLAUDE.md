@@ -22,6 +22,7 @@
 | Вхід | Google OAuth code flow + allowlist; непрозорі токени сесій | ADR-005 |
 | Проксі / TLS | Caddy 2 (`/api/*` → `server`) | ADR-005 |
 | Веб / мобілка | Expo (React Native) + Expo for web з одного коду | рішення 2026-10-05 (ADR-003 ще поправити) |
+| Лендінг (`web-client`) | Vite + TypeScript + three.js, статичний `dist/` без звернень до API | ADR-006 |
 | Деплой | EC2 + SSH + `docker compose` на хості | ADR-004 |
 
 Нова мова, фреймворк чи інфраструктурна залежність — через ADR у `docs/adr/`
