@@ -1,26 +1,40 @@
 # Liora edge (ADR-005). TLS certificates come from Let's Encrypt automatically for SITE_ADDRESS.
 #
 # No access log (no `log` in the site block): it would record full URIs. Caddy's error logger
-# (http.log.error: a 502 while the API restarts, an upstream crash) is always on, so the global
-# default logger strips the query string from request>uri: ?q=… carries the user's own words and
-# ?code=/state= on the OAuth callback belong to a sign-in. The API logs metadata only.
+# (http.log.error: a 502 while the API restarts, an upstream crash) stays on, and both loggers
+# strip the query string from request>uri: ?q=… carries the user's own words and ?code=/state=
+# on the OAuth callback belong to a sign-in. The API logs metadata only.
 # No `encode` on /api/*: compressing text/event-stream would buffer the chat stream.
 # Applied on deploy by `caddy reload` (deploy/deploy.sh); this directory is mounted read-only.
 {
 	log default {
+		exclude http.log.error
+		format filter {
+			request>uri regexp "\?.*$" ""
+		}
+	}
+	# With a handle_errors block in the site, Caddy logs every error it handles (502 and 504
+	# included, not only 413) at DEBUG; this logger keeps them visible.
+	log errors {
+		include http.log.error
+		level DEBUG
 		format filter {
 			request>uri regexp "\?.*$" ""
 		}
 	}
 }
 
-{$SITE_ADDRESS} {
+(security_headers) {
 	header {
 		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 		-Server
 	}
+}
+
+{$SITE_ADDRESS} {
+	import security_headers
 
 	handle /api/* {
 		# 200 messages × 4000 characters × up to 4 bytes of UTF-8 ≈ 3.2 MB, plus JSON.
@@ -35,8 +49,10 @@
 
 	# A body over max_size is cut here, before the API sees it (with Content-Length or chunked):
 	# answer in the API's error format instead of Caddy's empty 413. Errors the API itself
-	# returns are responses, not Caddy errors, so they pass through unchanged.
+	# returns are responses, not Caddy errors, so they pass through unchanged. The error route
+	# does not run the site's header block, hence the import.
 	handle_errors 413 {
+		import security_headers
 		header Content-Type application/json
 		respond `{"error":{"code":"payload_too_large","message":"Request body is too large"}}` 413
 	}

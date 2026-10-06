@@ -35,7 +35,12 @@ if [ "$service" = devops ]; then
   docker compose run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile
   docker compose up -d --build --remove-orphans
   # compose does not recreate caddy for a Caddyfile change and caddy does not watch the file:
-  # reload in place. A caddy that `up` just (re)created may not serve its admin API yet.
+  # reload in place. A caddy crash-looping on an earlier bad file sits in Docker's restart
+  # backoff (up to a minute): restart it now that the file is valid. A caddy that `up` just
+  # (re)created may not serve its admin API yet, hence the retries.
+  if [ -z "$(docker compose ps --status running -q caddy)" ]; then
+    docker compose restart caddy
+  fi
   attempt=0
   until docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile; do
     attempt=$((attempt + 1))
