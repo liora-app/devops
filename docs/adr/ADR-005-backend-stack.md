@@ -138,8 +138,8 @@ Ollama Cloud, провайдер міняється конфігом.
 
 Caddyfile монтується текою (read-only). `deploy.sh devops` спершу перевіряє його
 (`caddy validate`), а після `up` застосовує через `caddy reload`, бо compose не перестворює caddy
-через зміну самого файлу. Тіло понад 4 МБ Caddy зрізає сам і відповідає тим самим JSON-конвертом
-`payload_too_large`, що й API.
+через зміну самого файлу. Тіло понад 4 МБ із `Content-Length` відхиляє сам API (413
+`payload_too_large`); chunked-тіло Caddy зрізає на 4 МБ і відповідає тим самим JSON-конвертом.
 
 ### Обовʼязки клієнта
 
