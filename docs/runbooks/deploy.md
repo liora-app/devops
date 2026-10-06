@@ -257,5 +257,7 @@ gh variable set DEPLOY_ENABLED -R liora-app/devops --body "false"   # зупин
 ## Open items
 
 - Перехід з SSH на AWS SSM через OIDC — коли зʼявиться прод із даними користувачів (ADR-004).
-- TLS і reverse proxy — разом зі стеком (`compose.yaml` у `devops`).
+- TLS і reverse proxy — разом зі стеком (`compose.yaml` у `devops`). Порти сервісів у compose —
+  лише `127.0.0.1:<port>:<port>`, назовні тільки proxy на 80/443 (Docker обходить файрвол хоста).
+  `/opt/liora/devops/.env` (600, порожній) на хості вже створено.
 - Ротація `DEVOPS_DISPATCH_TOKEN` до кінця терміну дії.
