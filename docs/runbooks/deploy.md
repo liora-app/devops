@@ -62,6 +62,51 @@ sudo mkswap /swapfile && sudo swapon /swapfile
 echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```
 
+## 1b. Хост: посилення (sshd, Docker, оновлення, fail2ban)
+
+Порт 22 відкритий світу, тож другий рубіж — на хості. Під `ubuntu`, по одному блоку. Перш ніж
+перезапускати sshd, тримай відкритою ще одну SSH-сесію.
+
+```bash
+# sshd: root не входить навіть з ключем; deploy — лише одна неінтерактивна команда від Actions.
+# Файл сортується першим, а в sshd виграє перше значення. `Match all` закриває Match-блок.
+sudo tee /etc/ssh/sshd_config.d/10-liora.conf >/dev/null <<'EOF'
+PermitRootLogin no
+MaxAuthTries 3
+LoginGraceTime 30
+Match User deploy
+    AllowTcpForwarding no
+    AllowAgentForwarding no
+    AllowStreamLocalForwarding no
+    X11Forwarding no
+    PermitTTY no
+    PermitTunnel no
+Match all
+EOF
+sudo sshd -t && sudo systemctl reload ssh
+sudo sshd -T -C user=deploy,host=x,addr=203.0.113.10 | grep -E '^(permittty|allowtcpforwarding) '
+
+# Docker: ротація логів контейнерів і live-restore (контейнери живуть під час рестарту dockerd)
+echo '{"log-driver":"local","log-opts":{"max-size":"10m","max-file":"3"},"live-restore":true}' \
+  | sudo tee /etc/docker/daemon.json >/dev/null
+sudo systemctl restart docker && sudo docker info --format '{{.LoggingDriver}} {{.LiveRestoreEnabled}}'
+
+# unattended-upgrades за замовчуванням не чіпає репозиторій Docker
+printf '%s\n' 'Unattended-Upgrade::Allowed-Origins {' '    "Docker:${distro_codename}";' '};' \
+  | sudo tee /etc/apt/apt.conf.d/52liora-unattended >/dev/null
+sudo unattended-upgrade --dry-run --debug 2>&1 | grep -i 'allowed origins'   # є o=Docker
+
+# fail2ban. В Ubuntu 24.04 sshd пише в журнал під ssh.service, а jail за замовчуванням слухає
+# sshd.service і без цього override не бачить жодної спроби.
+sudo apt-get install -y fail2ban
+printf '%s\n' '[sshd]' 'journalmatch = _SYSTEMD_UNIT=ssh.service + _COMM=sshd' \
+  | sudo tee /etc/fail2ban/jail.d/liora-sshd.local >/dev/null
+sudo systemctl restart fail2ban && sudo fail2ban-client status sshd
+```
+
+Перевірка fail2ban: одна спроба `ssh nosuchuser@<host>` має збільшити `Total failed`. Ключу
+Actions у кроці 4 додатково ставимо опцію `restrict`.
+
 ## 2. Хост → GitHub: deploy key на кожне репо
 
 GitHub не дозволяє один deploy key на кілька репо, тому на кожне репо, що живе на хості, свій
@@ -123,21 +168,24 @@ HEALTHCHECK_URL=http://127.0.0.1:<port>/<health-path>
 ```bash
 cd "$(mktemp -d)"
 ssh-keygen -t ed25519 -N "" -C "liora-actions-deploy" -f deploy_actions
-# Під deploy ще не зайти (без пароля й ключа), тому кладемо ключ через AWS-користувача ubuntu:
-ssh -i <aws-key> ubuntu@<host> "sudo -H -u deploy sh -c 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys'" < deploy_actions.pub
+# Під deploy ще не зайти (без пароля й ключа), тому кладемо ключ через AWS-користувача ubuntu.
+# `restrict` вимикає forwarding, pty і ~/.ssh/rc саме для цього ключа:
+(printf 'restrict '; cat deploy_actions.pub) | \
+  ssh -i <aws-key> ubuntu@<host> "sudo -H -u deploy sh -c 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys'"
 ssh -i deploy_actions -o IdentitiesOnly=yes deploy@<host> 'docker ps'   # вхід є, docker без sudo
 
 R=liora-app/devops
-gh secret set DEPLOY_HOST        -R $R --body "<elastic-ip-or-dns>"
-gh secret set DEPLOY_USER        -R $R --body "deploy"
-gh secret set DEPLOY_SSH_KEY     -R $R < deploy_actions
+gh secret set   DEPLOY_HOST        -R $R --body "<elastic-ip-or-dns>"
+gh variable set DEPLOY_USER        -R $R --body "deploy"     # не секрет: як секрет маскує «deploy» у логах
+gh secret set   DEPLOY_SSH_KEY     -R $R < deploy_actions
 test -s ~/liora_hostkey && grep -v '^#' ~/liora_hostkey | gh secret set DEPLOY_KNOWN_HOSTS -R $R   # звірений у кроці 0
 rm deploy_actions deploy_actions.pub
 ```
 
 `DEPLOY_ROOT` (за замовчуванням `/opt/liora`) і `DEPLOY_PORT` (якщо SSH не на 22) —
-необовʼязкові variables у `devops`. GitHub маскує значення секретів у логах, тому слово `deploy`
-(значення `DEPLOY_USER`) у логах ранів виглядає як `***`. Це косметика.
+необовʼязкові variables у `devops`. `deploy.yml` читає `DEPLOY_USER` спершу з variables, потім зі
+старого секрету. Поки секрет `DEPLOY_USER` існує, слово `deploy` у логах маскується як `***`:
+`gh secret delete DEPLOY_USER -R liora-app/devops`.
 
 ## 5. Ввімкнення `devops` і перший деплой
 
@@ -149,8 +197,8 @@ sleep 5   # ран зʼявляється в списку не одразу
 gh run watch -R $R --exit-status $(gh run list -R $R --workflow deploy.yml --limit 1 --json databaseId --jq '.[0].databaseId')
 ```
 
-Поки в `devops` нема `compose.yaml`, лог закінчиться рядком «nothing to \*\*\*» (слово `deploy`
-масковане, див. крок 4). Це успіх.
+Поки в `devops` нема `compose.yaml`, лог закінчиться рядком «nothing to deploy» (або
+«nothing to \*\*\*», поки існує секрет `DEPLOY_USER`, див. крок 4). Це успіх.
 
 ## 6. `server` → `devops`: dispatch-токен і ввімкнення
 
@@ -183,8 +231,12 @@ gh run list -R liora-app/devops --workflow deploy.yml --event repository_dispatc
 gh variable set DEPLOY_ENABLED -R liora-app/server --body "true"
 ```
 
-Тест у п. 2 перевіряє токен і `devops`, але не сам `deploy-dispatch.yml` у `server`: його
-перший справжній запуск — перший не-docs merge у `main` репо `server`.
+Тест у п. 2 перевіряє токен і `devops`, але не сам `deploy-dispatch.yml` у `server`. Його можна
+запустити вручну, без коміту (лише з `main`):
+
+```bash
+gh workflow run deploy-dispatch.yml -R liora-app/server
+```
 
 ## Rollback
 
