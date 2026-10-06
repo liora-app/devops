@@ -36,9 +36,14 @@
 - `server`/`web-client` merge у `main` → `repository_dispatch` `{service, sha}` → `deploy.yml` → SSH на EC2 →
   `deploy/deploy.sh <service>` (`docker compose up -d --build` на хості). Рішення — ADR-004,
   налаштування — `docs/runbooks/deploy.md`.
-- Вмикається repo-variable `DEPLOY_ENABLED=true` (у `devops`, `server`, `web-client`); відкат —
-  `gh workflow run deploy.yml -f service=<s> -f sha=<sha>`. Org-level secrets на Free недоступні private-репо.
+- Вмикається repo-variable `DEPLOY_ENABLED=true` (зараз у `devops` і `server`; `web-client` до хоста
+  не підключено); відкат — `gh workflow run deploy.yml -f service=<s> -f sha=<sha>`.
+  Org-level secrets на Free недоступні private-репо.
 - `.env` прода живе тільки на хості. Нова змінна → `.env.example` + runbook.
+- `compose.yaml`: порти сервісів публікуй лише як `127.0.0.1:<port>:<port>`; назовні — тільки reverse
+  proxy на 80/443. Docker обходить файрвол хоста, ufw там немає, єдиний бар'єр — Security Group.
+- Сторонні actions у workflow — тільки за commit SHA з коментарем версії (`@<sha> # vX.Y.Z`);
+  Dependabot оновлює піни.
 - Хвилини Actions обмежені (Free, private): не додавай jobs і тригерів без потреби, образи
   в Actions не збирай.
 
