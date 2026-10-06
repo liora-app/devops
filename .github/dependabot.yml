@@ -1,6 +1,19 @@
 version: 2
 updates:
-  # Add one entry per package ecosystem (npm, pip/uv, docker, ...) once the stack is chosen.
+  # Images in compose.yaml (caddy, postgres). Monthly: each Dependabot PR costs CI minutes.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+    # A Postgres major needs a dump/restore (data lives under /var/lib/postgresql/<major>/docker).
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+    labels:
+      - dependencies
+    commit-message:
+      prefix: build
+      include: scope
   - package-ecosystem: github-actions
     directory: /
     schedule:

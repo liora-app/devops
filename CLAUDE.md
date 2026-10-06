@@ -8,13 +8,25 @@
 
 ## Продукт
 
-**Liora** — AI-аватар психолога. Опис продукту, користувачі й межі — TBD (зафіксувати в ADR разом зі стеком).
+**Liora** — застосунок для структурованої саморефлексії з AI-співрозмовником: сесія-розмова,
+3–5 тез, щоденник, огляд за тиждень. Не терапія і не медична допомога (research 2026-10-05).
+Поки що тестує лише команда на синтетичних діалогах (рішення 2026-10-05).
 
 ## Стек
 
-**Ще не обраний.** Не вводь мову, фреймворк чи залежність без ADR у `docs/adr/`
-(наступний номер — у `docs/adr/README.md`). Коли стек обрано — онови цю секцію таблицею
-«шар → вибір» і додай відповідні екосистеми в `.github/dependabot.yml`.
+| Шар | Вибір | Рішення |
+|---|---|---|
+| Бекенд (`server`) | Python 3.13, FastAPI, SQLAlchemy async + Alembic, uv | ADR-005 |
+| БД | Postgres 18 у compose, ролі `liora_migrator` / `liora_app` | ADR-005 |
+| LLM | Ollama Cloud через OpenAI-сумісний клієнт, провайдер — у env | ADR-005, рішення 2026-10-05 |
+| Вхід | Google OAuth code flow + allowlist; непрозорі токени сесій | ADR-005 |
+| Проксі / TLS | Caddy 2 (`/api/*` → `server`) | ADR-005 |
+| Веб / мобілка | Expo (React Native) + Expo for web з одного коду | рішення 2026-10-05 (ADR-003 ще поправити) |
+| Деплой | EC2 + SSH + `docker compose` на хості | ADR-004 |
+
+Нова мова, фреймворк чи інфраструктурна залежність — через ADR у `docs/adr/`
+(наступний номер — у `docs/adr/README.md`). Python-залежності `server` — через `uv add` з
+перевіркою версії в PyPI.
 
 ## Структура
 
@@ -37,7 +49,8 @@
   `deploy/deploy.sh <service>` (`docker compose up -d --build` на хості). Рішення — ADR-004,
   налаштування — `docs/runbooks/deploy.md`.
 - Вмикається repo-variable `DEPLOY_ENABLED=true` (зараз у `devops` і `server`; `web-client` до хоста
-  не підключено); відкат — `gh workflow run deploy.yml -f service=<s> -f sha=<sha>`.
+  не підключено); відкат — `gh workflow run deploy.yml -f service=<s> -f sha=<sha>`, а якщо
+  він перетинає міграцію БД — спершу downgrade за `docs/runbooks/deploy.md` (розділ Rollback).
   Org-level secrets на Free недоступні private-репо.
 - `.env` прода живе тільки на хості. Нова змінна → `.env.example` + runbook.
 - `compose.yaml`: порти сервісів публікуй лише як `127.0.0.1:<port>:<port>`; назовні — тільки reverse
