@@ -35,9 +35,12 @@ permissions:
   contents: read
 
 # Never run two deploys at once, and never cancel one half-way.
+# queue: max keeps every pending deploy (FIFO, up to 100). The default `single`
+# would cancel a pending deploy of one service when another one is queued.
 concurrency:
   group: deploy
   cancel-in-progress: false
+  queue: max
 
 jobs:
   deploy:
@@ -48,7 +51,9 @@ jobs:
       SERVICE: ${{ github.event.client_payload.service || inputs.service || 'devops' }}
       DEPLOY_REF: ${{ github.event.client_payload.sha || inputs.sha || (github.event_name == 'push' && github.sha) || '' }}
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      # A username is not a secret; as a secret it masks every "deploy" in the logs.
+      # The secret fallback keeps old setups working until they move to the variable.
+      DEPLOY_USER: ${{ vars.DEPLOY_USER || secrets.DEPLOY_USER }}
       DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
       DEPLOY_ROOT: ${{ vars.DEPLOY_ROOT || '/opt/liora' }}
     steps:
@@ -69,7 +74,7 @@ jobs:
           for name in DEPLOY_HOST DEPLOY_USER; do
             eval "value=\${$name}"
             if [ -z "$value" ]; then
-              echo "::error::secret $name is not set (docs/runbooks/deploy.md)"; exit 1
+              echo "::error::$name is not set: secret DEPLOY_HOST, variable DEPLOY_USER (docs/runbooks/deploy.md)"; exit 1
             fi
           done
 
