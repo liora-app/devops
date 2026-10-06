@@ -2,15 +2,16 @@
 
 Як працює ([ADR-004](../adr/ADR-004-deploy-via-devops-dispatch.md)):
 
-- merge у `main` репо `server` (і `web-client`, коли його підключать) → `deploy-dispatch.yml` →
+- merge у `main` репо `server` чи `web-client` → `deploy-dispatch.yml` →
   `repository_dispatch` у `devops` з `{service, sha}`;
 - `devops/.github/workflows/deploy.yml` → SSH на хост → `git reset --hard <sha>` у
   `/opt/liora/<service>` → `devops/deploy/deploy.sh <service>` →
   `docker compose up -d --build <service>`;
 - merge у сам `devops` перезбирає весь стек.
 
-Зараз до хоста підключені лише `devops` і `server`; стек бекенду — крок 7. `web-client` не підключено, доки не
-вирішено, яке репо збирає веб (рішення «веб — Expo for web»).
+До хоста підключені `devops`, `server` і `web-client`; стек — крок 7. `web-client` — це лендінг на `/`
+(ADR-006): статичний контейнер, edge-Caddy проксіює на нього все, крім `/api/*`. Вебзастосунок
+(Expo for web) пізніше отримає власний під-шлях (open item ADR-005).
 
 Поки `DEPLOY_ENABLED` не `true`, усі deploy-jobs мають статус `skipped` і хвилин не витрачають.
 
@@ -118,12 +119,12 @@ GitHub не дозволяє один deploy key на кілька репо, т�
 
 ```bash
 sudo -iu deploy
-for repo in devops server; do
+for repo in devops server web-client; do
   ssh-keygen -t ed25519 -N "" -C "liora-host-$repo" -f ~/.ssh/gh_$repo
   printf 'Host gh-%s\n  HostName github.com\n  User git\n  IdentityFile ~/.ssh/gh_%s\n  IdentitiesOnly yes\n\n' "$repo" "$repo" >> ~/.ssh/config
 done
 echo "github.com <ssh-ed25519 AAAA… з gh api meta>" >> ~/.ssh/known_hosts
-for repo in devops server; do echo "== $repo"; cat ~/.ssh/gh_$repo.pub; done
+for repo in devops server web-client; do echo "== $repo"; cat ~/.ssh/gh_$repo.pub; done
 ```
 
 Кожен `.pub` → GitHub: `liora-app/<repo>` → Settings → Deploy keys → Add
@@ -132,7 +133,7 @@ for repo in devops server; do echo "== $repo"; cat ~/.ssh/gh_$repo.pub; done
 і зникне, якщо цей токен відкличуть:
 
 ```bash
-for repo in devops server; do
+for repo in devops server web-client; do
   gh repo deploy-key add gh_$repo.pub -R liora-app/$repo -t ec2-pull
 done
 ```
@@ -140,10 +141,14 @@ done
 Далі на хості (під `deploy`):
 
 ```bash
-for repo in devops server; do
+for repo in devops server web-client; do
   git clone gh-$repo:liora-app/$repo.git /opt/liora/$repo
 done
 ```
+
+Репо, що додається пізніше (так підключали `web-client`): ті самі три блоки з одним `repo` у циклі;
+рядок GitHub у `known_hosts` уже є. Checkout має існувати **до** merge у `devops`, що додає сервіс у
+`compose.yaml`: деплой `devops` збирає весь стек, зокрема `../<repo>`.
 
 ## 3. Хост: `.env`
 
@@ -203,7 +208,9 @@ gh run watch -R $R --exit-status $(gh run list -R $R --workflow deploy.yml --lim
 ## 6. `server` → `devops`: dispatch-токен і ввімкнення
 
 Org-level secrets на Free недоступні private-репо, тому токен кладемо в кожне підключене репо
-окремо. Зараз це лише `server`; `web-client` — разом із кроком 2 для нього.
+окремо: у `server` і в `web-client`. Команди нижче — для `server`; для `web-client` ті самі з
+`-R liora-app/web-client` і `client_payload[service]=web-client`. Перевірити `web-client` без коміту:
+`gh workflow run deploy-dispatch.yml -R liora-app/web-client` (лише з `main`).
 
 1. GitHub → Settings → Developer settings → Fine-grained tokens → Generate:
    Resource owner **liora-app**, Repository access **Only `devops`**,
