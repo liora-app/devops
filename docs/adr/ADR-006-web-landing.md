@@ -65,12 +65,19 @@ Proposed — 2026-10-06
 - **Скрол нативний.** Жодного scroll-jacking (Lenis, GSAP ScrollTrigger): сцена читає `scrollY` і
   згладжує стан сама.
 - **Тести живуть у `web-client`** (`tests/e2e`) і запускаються проти `vite build && vite preview`.
-  Репо `tests` лишається для наскрізних сценаріїв застосунку. У CI тести поки не ганяємо (хвилини).
+  Репо `tests` лишається для наскрізних сценаріїв застосунку. У CI (вхід `e2e-tests` у
+  `reusable-checks.yml`, той самий job) — лише тести без WebGL2: на runner'ах немає GPU, тож тести з тегом
+  `@gpu` пропускаються, проєкти desktop і mobile в Chromium (~3–4 хв на PR замість ~1). Повний набір із
+  GPU і WebKit — локально перед PR і після деплою проти проду (`E2E_BASE_URL`).
   Локально — не більше 3 воркерів: кожен воркер — справжній браузер з WebGL, а WebKit під Windows
   рендерить його програмно (8 паралельних воркерів на 16-потоковому ПК завісили систему).
 - **Залежності:** Dependabot `npm` — раз на місяць одним згрупованим PR, як для Actions.
-- **Деплой:** `dist/` віддає Caddy на `/`. Звʼязку (сервіс у compose або `file_server`) додаємо окремим PR у
-  `devops` після ADR-005. Обидва файли — `compose.yaml` і `Caddyfile` — веде бекенд-частина.
+- **Деплой:** окремий compose-сервіс `web-client`: `Dockerfile` у `web-client` збирає `dist/` на
+  `node:24-alpine` і віддає його `caddy:2` на `:8080` у внутрішній мережі (без access-логу, `immutable`
+  для `/assets/`). Edge-Caddy проксіює на нього все, крім `/api/*`. Так деплой `web-client` — звичайний
+  `deploy.sh web-client` (ADR-004). Відкинуто: `file_server` з volume (синхронізація й прибирання файлів,
+  зміни в `deploy.sh`) і збірка в Actions з rsync (суперечить ADR-004). Вебзастосунок (Expo for web)
+  пізніше отримає власний під-шлях (open item ADR-005).
 
 ## Consequences
 
