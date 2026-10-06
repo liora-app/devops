@@ -61,8 +61,9 @@
 		import security_headers
 	}
 
-	# The landing / web app is added here by web-client (ADR-006); until then a placeholder.
+	# The landing (web-client, ADR-006): a static site in its own container. A later web app gets a
+	# sub-path of its own (ADR-005 open item); /api/* above never reaches the landing.
 	handle {
-		respond "Liora" 200
+		reverse_proxy web-client:8080
 	}
 }

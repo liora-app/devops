@@ -1,7 +1,8 @@
 # Production stack on the EC2 host (ADR-004, ADR-005). Built and started by deploy/deploy.sh:
-#   deploy.sh server  → docker compose up -d --build server   (+ postgres, migrate)
-#   deploy.sh devops  → the whole stack
-# Host layout: /opt/liora/{devops,server}. Values come from /opt/liora/devops/.env (600, never
+#   deploy.sh server      → docker compose up -d --build server   (+ postgres, migrate)
+#   deploy.sh web-client  → docker compose up -d --build web-client
+#   deploy.sh devops      → the whole stack
+# Host layout: /opt/liora/{devops,server,web-client}. Values come from /opt/liora/devops/.env (600, never
 # committed); a missing required value fails `compose up` instead of starting half-configured.
 # Only Caddy is published to the world (80/443); everything else stays on 127.0.0.1 or inside
 # the compose network — Docker bypasses the host firewall, the Security Group is the only wall.
@@ -92,6 +93,13 @@ services:
       LLM_PROVIDER_NAME: ${LLM_PROVIDER_NAME:-Ollama Cloud (Ollama Inc.)}
       LLM_PROVIDER_COUNTRY: ${LLM_PROVIDER_COUNTRY:-US}
       RATE_LIMIT_TURNS_PER_MIN: ${RATE_LIMIT_TURNS_PER_MIN:-20}
+
+  # The landing (ADR-006): static files built from ../web-client, served on :8080 inside the compose
+  # network only. The edge Caddy proxies everything that is not /api/* here.
+  web-client:
+    build: ../web-client
+    image: liora-web-client:local
+    restart: unless-stopped
 
 volumes:
   pgdata:
