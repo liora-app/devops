@@ -1,0 +1,30 @@
+# Liora edge (ADR-005). TLS certificates come from Let's Encrypt automatically for SITE_ADDRESS.
+#
+# No `log` directive on purpose: Caddy's access log records full URIs, and query strings such as
+# /api/v1/summaries?q=… carry the user's own words. The API logs metadata only.
+# No `encode` on /api/*: compressing text/event-stream would buffer the chat stream.
+
+{$SITE_ADDRESS} {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	handle /api/* {
+		# 200 messages × 4000 characters × up to 4 bytes of UTF-8 ≈ 3.2 MB, plus JSON.
+		request_body {
+			max_size 4MB
+		}
+		reverse_proxy server:8000 {
+			# Flush every chunk at once: SSE tokens must not wait in a buffer.
+			flush_interval -1
+		}
+	}
+
+	# The landing / web app is added here by web-client (ADR-006); until then a placeholder.
+	handle {
+		respond "Liora" 200
+	}
+}

@@ -9,7 +9,7 @@
   `docker compose up -d --build <service>`;
 - merge у сам `devops` перезбирає весь стек.
 
-Зараз до хоста підключені лише `devops` і `server`. `web-client` не підключено, доки не
+Зараз до хоста підключені лише `devops` і `server`; стек бекенду — крок 7. `web-client` не підключено, доки не
 вирішено, яке репо збирає веб (рішення «веб — Expo for web»).
 
 Поки `DEPLOY_ENABLED` не `true`, усі deploy-jobs мають статус `skipped` і хвилин не витрачають.
@@ -238,6 +238,74 @@ gh variable set DEPLOY_ENABLED -R liora-app/server --body "true"
 gh workflow run deploy-dispatch.yml -R liora-app/server
 ```
 
+## 7. Стек бекенду: `compose.yaml` (ADR-005)
+
+`compose.yaml` піднімає `caddy` (80/443, TLS від Let's Encrypt), `postgres`, одноразовий `migrate`
+(Alembic від `liora_migrator`) і `server` (API, `127.0.0.1:8000`). Поки `.env` не заповнений,
+`compose up` падає з помилкою `required variable … is missing`, а не стартує напівготовим.
+
+Порядок (кожен крок — після попереднього):
+
+1. Змерджити `devops` CI (`python-tests`), потім `server` (з `@main` у його `ci.yml`). Деплой
+   `server` ще нічого не запускає: у `devops` нема `compose.yaml`, лог скаже «nothing to deploy».
+2. AWS → Security Group `liora-host-sg`: відкрити `80/tcp`, `443/tcp`, `443/udp` з `0.0.0.0/0`.
+   Без 80 Let's Encrypt не видасть сертифікат.
+3. DNS: `tryliora.duckdns.org` → Elastic IP (уже так, 2026-10-06).
+4. Заповнити `/opt/liora/devops/.env` на хості (600, власник `deploy`). Генерувати значення на
+   хості, у чат і в git не вставляти. Паролі лише hex: вони йдуть у URL бази даних.
+
+```bash
+sudo -iu deploy
+cd /opt/liora/devops
+umask 077
+{
+  echo "SITE_ADDRESS=tryliora.duckdns.org"
+  echo "PUBLIC_BASE_URL=https://tryliora.duckdns.org"
+  echo "WEB_APP_URL=https://tryliora.duckdns.org"
+  echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"
+  echo "LIORA_APP_PASSWORD=$(openssl rand -hex 24)"
+  echo "LIORA_MIGRATOR_PASSWORD=$(openssl rand -hex 24)"
+  echo "SESSION_SECRET=$(openssl rand -hex 32)"
+  echo "LOG_SALT=$(openssl rand -hex 32)"
+  echo "AUTH_ALLOWED_EMAILS=<email-и команди через кому>"
+  echo "HEALTHCHECK_URL=http://127.0.0.1:8000/api/v1/healthz"
+} >> .env
+# Ключ LLM — окремо, без луни в історії shell:
+read -rsp 'LLM_API_KEY: ' k; echo; echo "LLM_API_KEY=$k" >> .env; unset k
+```
+
+   Необовʼязкові: `LLM_BASE_URL`, `LLM_CHAT_MODEL`, `LLM_SUMMARY_MODEL` (за замовчуванням Ollama
+   Cloud, `gemma4:31b`), `LLM_MAX_CONCURRENCY` (Free = 1, Pro = 3), `GOOGLE_CLIENT_ID_WEB`,
+   `GOOGLE_CLIENT_SECRET`, `GOOGLE_CLIENT_IDS`, `POLICY_VERSION`.
+   `AUTH_DEV_LOGIN` у проді не задавати: з `APP_ENV=prod` сервер із ним не стартує.
+
+5. Змерджити `devops` з `compose.yaml`. Merge у `devops` перезбирає весь стек. Перша збірка на
+   t4g.small займає кілька хвилин. Перевірка на хості:
+
+```bash
+cd /opt/liora/devops && docker compose ps            # migrate: Exited (0); інші: healthy
+curl -fsS http://127.0.0.1:8000/api/v1/healthz        # {"status":"ok","db":"ok"}
+curl -fsS https://tryliora.duckdns.org/api/v1/healthz # з будь-якої машини
+```
+
+**Google-вхід** (коли буде потрібен). Google Cloud Console → APIs & Services:
+
+- OAuth consent screen: User type External, статус **Testing**, test users — команда. Scopes:
+  лише `openid` і `.../auth/userinfo.email`.
+- Credentials → OAuth client ID, тип Web application. Authorized redirect URI:
+  `https://tryliora.duckdns.org/api/v1/auth/google/callback`.
+- `client_id` → `GOOGLE_CLIENT_ID_WEB`, `client_secret` → `GOOGLE_CLIENT_SECRET` у `.env` на хості.
+  Потім `docker compose up -d server`.
+- Перед публічним запуском потрібен власний домен (верифікація бренду OAuth).
+
+**Локальна перевірка всього стеку** (Docker Desktop, без TLS):
+
+```bash
+export POSTGRES_PASSWORD=x LIORA_APP_PASSWORD=x LIORA_MIGRATOR_PASSWORD=x   SESSION_SECRET=local LOG_SALT=local PUBLIC_BASE_URL=http://localhost:8088 SITE_ADDRESS=:80   CADDY_HTTP_BIND=127.0.0.1:8088 CADDY_HTTPS_BIND=127.0.0.1:8443 SERVER_HOST_PORT=8002
+docker compose -f compose.yaml -f compose.local.yaml up -d --build --wait
+curl http://localhost:8088/api/v1/healthz
+```
+
 ## Rollback
 
 ```bash
@@ -257,7 +325,6 @@ gh variable set DEPLOY_ENABLED -R liora-app/devops --body "false"   # зупин
 ## Open items
 
 - Перехід з SSH на AWS SSM через OIDC — коли зʼявиться прод із даними користувачів (ADR-004).
-- TLS і reverse proxy — разом зі стеком (`compose.yaml` у `devops`). Порти сервісів у compose —
-  лише `127.0.0.1:<port>:<port>`, назовні тільки proxy на 80/443 (Docker обходить файрвол хоста).
-  `/opt/liora/devops/.env` (600, порожній) на хості вже створено.
+- Бекапи Postgres (нічний зашифрований `pg_dump` у R2 + повторне застосування `deletion_log`) —
+  до першого тесту на реальних людях (ADR-005, open items).
 - Ротація `DEVOPS_DISPATCH_TOKEN` до кінця терміну дії.

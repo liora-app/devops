@@ -1,0 +1,15 @@
+# Local full-stack run on a developer machine — NOT named compose.override.yaml on purpose:
+# Compose would pick an override file up automatically, also on the host.
+#
+#   export POSTGRES_PASSWORD=x LIORA_APP_PASSWORD=x LIORA_MIGRATOR_PASSWORD=x #     SESSION_SECRET=local LOG_SALT=local PUBLIC_BASE_URL=http://localhost:8088 SITE_ADDRESS=:80 #     CADDY_HTTP_BIND=127.0.0.1:8088 CADDY_HTTPS_BIND=127.0.0.1:8443 SERVER_HOST_PORT=8002
+#   docker compose -f compose.yaml -f compose.local.yaml up -d --build --wait
+#   curl http://localhost:8088/api/v1/healthz
+#
+# Plain HTTP (SITE_ADDRESS=:80), dev-login on, fake LLM unless LLM_PROVIDER is exported.
+services:
+  server:
+    environment:
+      APP_ENV: dev
+      AUTH_DEV_LOGIN: "true"
+      WEB_APP_URL: http://localhost:8081
+      LLM_PROVIDER: ${LLM_PROVIDER:-fake}
