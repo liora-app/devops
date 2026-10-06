@@ -12,6 +12,7 @@
 | 003 | [Організація `liora-app` з окремими репо](ADR-003-org-and-repos.md) | Accepted |
 | 004 | [Деплой через `devops`: dispatch → SSH → збірка на хості](ADR-004-deploy-via-devops-dispatch.md) | Accepted |
 | 005 | [Бекенд: стек, модель сесії, вхід, LLM, дані, деплой](ADR-005-backend-stack.md) | Proposed |
+| 006 | [Веб-лендінг: Vite + TypeScript + three.js у `web-client`](ADR-006-web-landing.md) | Proposed |
 
 ## Template
 
