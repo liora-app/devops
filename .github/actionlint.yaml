@@ -1,0 +1,7 @@
+# actionlint config (https://github.com/rhysd/actionlint/blob/main/docs/config.md).
+paths:
+  .github/workflows/deploy.yml:
+    ignore:
+      # `concurrency.queue` is documented by GitHub (workflow syntax → concurrency) but
+      # actionlint v1.7.12 does not know it yet. Remove once actionlint supports it (#15).
+      - 'unexpected key "queue" for "concurrency" section'

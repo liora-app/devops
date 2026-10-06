@@ -53,3 +53,5 @@ fi
 # Reclaim space from dangling images only — never `docker system prune -a`,
 # which also deletes the images the running stack needs.
 docker image prune -f
+# Build cache grows with every on-host build (30 GB disk): drop entries unused for a week.
+docker builder prune -f --filter until=168h
