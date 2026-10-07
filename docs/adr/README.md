@@ -13,6 +13,7 @@
 | 004 | [Деплой через `devops`: dispatch → SSH → збірка на хості](ADR-004-deploy-via-devops-dispatch.md) | Accepted |
 | 005 | [Бекенд: стек, модель сесії, вхід, LLM, дані, деплой](ADR-005-backend-stack.md) | Proposed |
 | 006 | [Веб-лендінг: Vite + TypeScript + three.js у `web-client`](ADR-006-web-landing.md) | Proposed |
+| 007 | [Веб-чат з AI: `/chat/` у `web-client`](ADR-007-web-chat-in-web-client.md) | Proposed |
 
 ## Template
 

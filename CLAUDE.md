@@ -21,8 +21,9 @@
 | LLM | Ollama Cloud через OpenAI-сумісний клієнт, провайдер — у env | ADR-005, рішення 2026-10-05 |
 | Вхід | Google OAuth code flow + allowlist; непрозорі токени сесій | ADR-005 |
 | Проксі / TLS | Caddy 2 (`/api/*` → `server`) | ADR-005 |
-| Веб / мобілка | Expo (React Native) + Expo for web з одного коду | рішення 2026-10-05 (ADR-003 ще поправити) |
-| Лендінг (`web-client`) | Vite + TypeScript + three.js, статичний `dist/` без звернень до API | ADR-006 |
+| Лендінг (`web-client`, `/`) | Vite + TypeScript + three.js, статичний `dist/`; сторінка `/` без звернень до API, cookies і форм | ADR-006 |
+| Веб-чат (`web-client`, `/chat/`) | Друга сторінка тієї ж збірки Vite; логіка API/SSE/стану — `src/chat/core` без фреймворку; лише same-origin `/api/v1` через `fetch`; своя CSP і `no-store` | ADR-007 (2026-10-07) |
+| Мобілка (`mobile-client`) | Expo (React Native); UI-стек ще відкритий | рішення 2026-10-05, ADR-007 |
 | Деплой | EC2 + SSH + `docker compose` на хості | ADR-004 |
 
 Нова мова, фреймворк чи інфраструктурна залежність — через ADR у `docs/adr/`
