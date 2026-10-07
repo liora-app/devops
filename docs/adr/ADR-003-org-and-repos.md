@@ -27,11 +27,14 @@ Accepted — 2026-10-05. Замінює [ADR-001](ADR-001-repo-organization.md) 
 |---|---|
 | `devops` | Цей репо: compose і деплой на EC2, **спільні reusable workflows**, ADR для всієї організації, runbooks, CONTRIBUTING |
 | `server` | Backend |
-| `web-client` | Web frontend |
-| `mobile-client` | Мобільний застосунок (Google Play / App Store) |
+| `web-client` | Web frontend: лендінг на `/` ([ADR-006](ADR-006-web-landing.md)) і веб-чат з AI на `/chat/` ([ADR-007](ADR-007-web-chat-in-web-client.md)) — уточнено 2026-10-07 |
+| `mobile-client` | Мобільний застосунок (Google Play / App Store), Expo; UI-стек ще відкритий. Веб із цього коду не збираємо ([ADR-007](ADR-007-web-chat-in-web-client.md)) — уточнено 2026-10-07 |
 | `desktop-client` | Десктопний застосунок (Windows / macOS / Linux) — додано 2026-10-05 |
 | `tests` | E2E-, performance- і API-тести (Postman), тест-документація |
 
+- **Поправка 2026-10-07 ([ADR-007](ADR-007-web-chat-in-web-client.md)).** План рішення 2026-10-05 —
+  один app-репо з Expo for web замість пари `web-client` + `mobile-client` — не прийнято. Пара
+  лишається: веб (лендінг і чат) — у `web-client`, мобілка — у `mobile-client`.
 - Усі репо private. Процес однаковий (ADR-001): гілки `<type>/<issue>-<slug>`, Conventional
   Commits, squash-merge, pre-commit.
 - **CI в одному місці:** `devops/.github/workflows/reusable-checks.yml` і `reusable-pr-title.yml`.
