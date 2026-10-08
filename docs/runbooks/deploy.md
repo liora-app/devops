@@ -275,7 +275,6 @@ umask 077
   echo "LIORA_MIGRATOR_PASSWORD=$(openssl rand -hex 24)"
   echo "SESSION_SECRET=$(openssl rand -hex 32)"
   echo "LOG_SALT=$(openssl rand -hex 32)"
-  echo "AUTH_ALLOWED_EMAILS=<email-и команди через кому>"
   echo "HEALTHCHECK_URL=http://127.0.0.1:8000/api/v1/healthz"
 } >> .env
 # Ключ LLM — окремо, без луни в історії shell:
