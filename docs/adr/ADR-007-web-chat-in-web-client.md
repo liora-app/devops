@@ -6,6 +6,8 @@ Proposed — 2026-10-07. Стане Accepted після merge. Замінює р
 «веб = Expo for web з коду мобілки» (журнал рішень). Поправляє [ADR-003](ADR-003-org-and-repos.md),
 [ADR-005](ADR-005-backend-stack.md) (open item про base path) і [ADR-006](ADR-006-web-landing.md).
 
+> Частково замінено [ADR-008](ADR-008-open-google-signup.md), 2026-10-08: allowlist і вимогу запрошення прибрано. Решта рішень нижче залишається чинною.
+
 ## Context
 
 - Лендінг (`web-client`, ADR-006) уже на проді на `/`. Власник хоче сторінку чату з AI у тому самому

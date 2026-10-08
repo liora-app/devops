@@ -11,9 +11,10 @@
 | 002 | [Автодеплой на AWS EC2: збірка на хості, SSH](ADR-002-auto-deploy-ec2.md) | Superseded by ADR-004 |
 | 003 | [Організація `liora-app` з окремими репо](ADR-003-org-and-repos.md) | Accepted |
 | 004 | [Деплой через `devops`: dispatch → SSH → збірка на хості](ADR-004-deploy-via-devops-dispatch.md) | Accepted |
-| 005 | [Бекенд: стек, модель сесії, вхід, LLM, дані, деплой](ADR-005-backend-stack.md) | Proposed |
+| 005 | [Бекенд: стек, модель сесії, вхід, LLM, дані, деплой](ADR-005-backend-stack.md) | Partially superseded by ADR-008 (доступ) |
 | 006 | [Веб-лендінг: Vite + TypeScript + three.js у `web-client`](ADR-006-web-landing.md) | Proposed |
-| 007 | [Веб-чат з AI: `/chat/` у `web-client`](ADR-007-web-chat-in-web-client.md) | Proposed |
+| 007 | [Веб-чат з AI: `/chat/` у `web-client`](ADR-007-web-chat-in-web-client.md) | Partially superseded by ADR-008 (доступ) |
+| 008 | [Вхід через Google без allowlist](ADR-008-open-google-signup.md) | Accepted |
 
 ## Template
 
