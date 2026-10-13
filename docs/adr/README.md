@@ -15,6 +15,9 @@
 | 006 | [Веб-лендінг: Vite + TypeScript + three.js у `web-client`](ADR-006-web-landing.md) | Proposed |
 | 007 | [Веб-чат з AI: `/chat/` у `web-client`](ADR-007-web-chat-in-web-client.md) | Partially superseded by ADR-008 (доступ) |
 | 008 | [Вхід через Google без allowlist](ADR-008-open-google-signup.md) | Accepted |
+| 009 | [Артнапрям лендингу зі збереженням нейронної сцени](ADR-009-landing-art-direction.md) | Partially superseded by ADR-011 (сцена) |
+| 010 | [Суцільна стрічка замість нейронної сцени](ADR-010-landing-ribbon.md) | Superseded by ADR-011 |
+| 011 | [Світлове поле та контурний портрет у переході](ADR-011-contour-portrait-transition.md) | Accepted |
 
 ## Template
 
