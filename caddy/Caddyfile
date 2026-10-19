@@ -33,9 +33,7 @@
 	}
 }
 
-{$SITE_ADDRESS} {
-	import security_headers
-
+(api_proxy) {
 	handle /api/* {
 		# 200 messages × 4000 characters × up to 4 bytes of UTF-8 ≈ 3.2 MB, plus JSON.
 		request_body {
@@ -60,9 +58,34 @@
 	handle_errors {
 		import security_headers
 	}
+}
 
-	# The landing (web-client, ADR-006): a static site in its own container. A later web app gets a
-	# sub-path of its own (ADR-005 open item); /api/* above never reaches the landing.
+app.{$SITE_ADDRESS} {
+	import security_headers
+	import api_proxy
+
+	# Redirect /chat or /chat/ to root of app subdomain
+	handle /chat* {
+		redir https://app.{$SITE_ADDRESS}/ 308
+	}
+
+	# Serve chat at root: rewrite / to /chat/index.html
+	handle {
+		rewrite / /chat/index.html
+		reverse_proxy web-client:8080
+	}
+}
+
+{$SITE_ADDRESS} {
+	import security_headers
+	import api_proxy
+
+	# Redirect legacy /chat or /chat/ to app subdomain
+	handle /chat* {
+		redir https://app.{$SITE_ADDRESS}/ 308
+	}
+
+	# The landing (web-client, ADR-006): a static site in its own container
 	handle {
 		reverse_proxy web-client:8080
 	}
