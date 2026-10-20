@@ -18,6 +18,7 @@
 | 009 | [Артнапрям лендингу зі збереженням нейронної сцени](ADR-009-landing-art-direction.md) | Partially superseded by ADR-011 (сцена) |
 | 010 | [Суцільна стрічка замість нейронної сцени](ADR-010-landing-ribbon.md) | Superseded by ADR-011 |
 | 011 | [Світлове поле та контурний портрет у переході](ADR-011-contour-portrait-transition.md) | Accepted |
+| 012 | [Теми, подача чату, щоденник і вправи](ADR-012-themes-chat-journal-tools.md) | Proposed |
 
 ## Template
 
