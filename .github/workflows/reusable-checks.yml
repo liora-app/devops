@@ -32,8 +32,9 @@ jobs:
   checks:
     name: pre-commit + gitleaks
     runs-on: ubuntu-latest
-    # A cold e2e run (browser download + apt deps + build + tests) needs more than 10 minutes.
-    timeout-minutes: ${{ inputs.e2e-tests && 20 || 10 }}
+    # A cold e2e run (browser download + apt deps + build + tests) needs more than 10 minutes;
+    # web-client's ~930 tests (desktop + mobile, 2 workers) take ~30 on the 2-vCPU runner (#41).
+    timeout-minutes: ${{ inputs.e2e-tests && 40 || 10 }}
     steps:
       - uses: actions/checkout@v7
         with:
