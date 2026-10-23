@@ -19,6 +19,7 @@
 | 010 | [Суцільна стрічка замість нейронної сцени](ADR-010-landing-ribbon.md) | Superseded by ADR-011 |
 | 011 | [Світлове поле та контурний портрет у переході](ADR-011-contour-portrait-transition.md) | Accepted |
 | 012 | [Теми, подача чату, щоденник і вправи](ADR-012-themes-chat-journal-tools.md) | Proposed |
+| 013 | [«Аврора»: небо, скло і перемикач персонажа](ADR-013-aurora-art-direction.md) | Proposed |
 
 ## Template
 

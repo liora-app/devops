@@ -63,6 +63,10 @@ Proposed — 2026-10-07. Стане Accepted після merge. Замінює р
 - **Транскрипт живе лише в памʼяті сторінки** (ADR-005: сервер його не зберігає). Ні localStorage,
   ні sessionStorage, ні IndexedDB. Якщо закрити вкладку з незбереженою розмовою, `beforeunload`
   попереджає. У сховищі браузера можуть бути лише ключі вподобань (`liora:motion`, `liora:sky`).
+
+  > Поправка [ADR-013](ADR-013-aurora-art-direction.md) (2026-10-22): до ключів вподобань додано `liora:character` (лише `off`; без ключа персонаж
+  > увімкнений). Єдиний writer — `web-client/src/ui/character.ts`.
+
 - **Заголовки ставить власний Caddy `web-client`** (`web-client/deploy/Caddyfile`). Edge-Caddy
   (`devops/caddy/Caddyfile`) лишається як є:
   - CSP одна на весь сайт, і на `/`, і на `/chat/`: `default-src 'self'; script-src 'self';
