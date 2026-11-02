@@ -97,9 +97,8 @@ ADR фіксує рішення, його межі й умови перегля�
   сервер Liora не надсилається»), мікрофон вмикається лише натисканням.
 - (−) `media-src blob:` поки не має споживача — це зайве послаблення, доки директиву не звужено до
   `'self'` (або не прибрано) окремою зміною web-client.
-- (−) `preview.headers` острова розходяться з продом: у `Permissions-Policy` немає `usb=()`, хоча
-  коментар у `deploy/Caddyfile` називає їх дзеркалом. Виправить окрема зміна web-client (ще не
-  зроблена): додати `, usb=()` у `preview.headers` `spatial-island-local/vite.config.ts`.
+- (±) `preview.headers` острова розходилися з продом: у `Permissions-Policy` бракувало `usb=()`, хоча
+  коментар у `deploy/Caddyfile` називає їх дзеркалом. Виправлено в web-client#53 (squash `1b8c3ff`).
 
 ## Alternatives considered
 
