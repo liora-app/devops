@@ -73,6 +73,9 @@ Proposed — 2026-10-07. Стане Accepted після merge. Замінює р
     style-src 'self'; img-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none';
     base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. `form-action 'none'` узгоджене з
     CSRF: нативна форма й так отримала б 403;
+
+    > Виняток [ADR-014](ADR-014-island-csp.md) (2026-11-02): `/island` і `/island/*` (просторовий острів) мають власні CSP і `Permissions-Policy`; для решти сайту — політика вище дослівно.
+
   - `Cache-Control: no-store` — лише на `/chat/`. `/` і `/assets/` зберігають кешування з ADR-006
     (`no-cache` і `immutable`);
   - `preview.headers` у `vite.config.ts` дзеркалить CSP, бо e2e у CI ганяються проти `vite preview`.

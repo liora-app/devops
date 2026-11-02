@@ -69,6 +69,12 @@ app.{$SITE_ADDRESS} {
 		redir https://app.{$SITE_ADDRESS}/ 308
 	}
 
+	# The spatial island (ADR-014) is a demo with its own, looser CSP: it lives on the main host only,
+	# never on the chat's origin with the session cookie.
+	handle /island* {
+		redir https://{$SITE_ADDRESS}{uri} 308
+	}
+
 	# Serve chat at root: rewrite / to /chat/index.html
 	handle {
 		rewrite / /chat/index.html

@@ -20,6 +20,7 @@
 | 011 | [Світлове поле та контурний портрет у переході](ADR-011-contour-portrait-transition.md) | Accepted |
 | 012 | [Теми, подача чату, щоденник і вправи](ADR-012-themes-chat-journal-tools.md) | Proposed |
 | 013 | [«Аврора»: небо, скло і перемикач персонажа](ADR-013-aurora-art-direction.md) | Proposed |
+| 014 | [Власна CSP для просторового острова на `/island/`](ADR-014-island-csp.md) | Proposed |
 
 ## Template
 

@@ -112,6 +112,8 @@ Proposed — 2026-10-06 (оновлено 2026-10-07: сцена — мереж�
   пізніше отримає власний під-шлях (open item ADR-005).~~ Поправка 2026-10-07: веб-чат `/chat/` їде в
   цьому ж контейнері; CSP для всього сайту і `Cache-Control: no-store` для `/chat/` ставить
   `deploy/Caddyfile` цього репо, edge-Caddy не змінюється ([ADR-007](ADR-007-web-chat-in-web-client.md)).
+  > Виняток [ADR-014](ADR-014-island-csp.md) (2026-11-02): просторовий острів `/island/` їде в цьому ж контейнері
+  > (окремий стейдж Docker) і має власні CSP і `Permissions-Policy`.
 
 ## Consequences
 
