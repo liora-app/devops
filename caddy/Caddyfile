@@ -70,9 +70,11 @@ app.{$SITE_ADDRESS} {
 	}
 
 	# The spatial island (ADR-014) is a demo with its own, looser CSP: it lives on the main host only,
-	# never on the chat's origin with the session cookie.
+	# never on the chat's origin with the session cookie. 307, not 308: a 308 without Cache-Control
+	# is heuristically cacheable (RFC 9110), and ADR-015 moves the island onto app.* later; a cached
+	# app -> main redirect would then loop.
 	handle /island* {
-		redir https://{$SITE_ADDRESS}{uri} 308
+		redir https://{$SITE_ADDRESS}{uri} 307
 	}
 
 	# Serve chat at root: rewrite / to /chat/index.html
@@ -86,8 +88,13 @@ app.{$SITE_ADDRESS} {
 	import security_headers
 	import api_proxy
 
-	# Redirect legacy /chat or /chat/ to app subdomain
-	handle /chat* {
+	# Redirect legacy /chat or /chat/ to app subdomain. Only for the real host: the local stack
+	# (compose.local.yaml, SITE_ADDRESS=:80) serves this block for any Host, and app.:80 is no address.
+	@legacy_chat {
+		host {$SITE_ADDRESS}
+		path /chat*
+	}
+	handle @legacy_chat {
 		redir https://app.{$SITE_ADDRESS}/ 308
 	}
 
