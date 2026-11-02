@@ -21,7 +21,7 @@
 | 012 | [Теми, подача чату, щоденник і вправи](ADR-012-themes-chat-journal-tools.md) | Proposed |
 | 013 | [«Аврора»: небо, скло і перемикач персонажа](ADR-013-aurora-art-direction.md) | Proposed |
 | 014 | [Власна CSP для просторового острова на `/island/`](ADR-014-island-csp.md) | Accepted |
-| 015 | [Справжній чат у просторовому острові](ADR-015-island-real-chat.md) | Proposed |
+| 015 | [Справжній чат у просторовому острові](ADR-015-island-real-chat.md) | Accepted |
 
 ## Template
 
