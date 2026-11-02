@@ -98,7 +98,8 @@ ADR фіксує рішення, його межі й умови перегля�
 - (−) `media-src blob:` поки не має споживача — це зайве послаблення, доки директиву не звужено до
   `'self'` (або не прибрано) окремою зміною web-client.
 - (−) `preview.headers` острова розходяться з продом: у `Permissions-Policy` немає `usb=()`, хоча
-  коментар у `deploy/Caddyfile` називає їх дзеркалом. Це виправляє окрема зміна web-client.
+  коментар у `deploy/Caddyfile` називає їх дзеркалом. Виправить окрема зміна web-client (ще не
+  зроблена): додати `, usb=()` у `preview.headers` `spatial-island-local/vite.config.ts`.
 
 ## Alternatives considered
 
@@ -108,8 +109,10 @@ ADR фіксує рішення, його межі й умови перегля�
   502 360 зі стисненням (сума 10 bufferViews `EXT_meshopt_compression` у GLB), тобто вся модель —
   ~1,5 MB замість 0,6 MB, у 2,4 раза більша. Решту скорочення з 16 MB (зменшення сітки з 1,99 млн до
   60 тис. трикутників і WebP, web-client#50) meshopt не дає, тож його вклад скромніший, ніж
-  «16 → 0,6 MB». А `'wasm-unsafe-eval'` дозволяє лише WebAssembly, не `eval` JS. Якщо винятку колись
-  треба буде позбутися, це найдешевший шлях: перепакувати GLB без `EXT_meshopt_compression`.
+  «16 → 0,6 MB». А `'wasm-unsafe-eval'` дозволяє лише WebAssembly, не `eval` JS. Якщо колись треба
+  буде прибрати `'wasm-unsafe-eval'`, найдешевший шлях — перепакувати GLB без
+  `EXT_meshopt_compression`. `blob:` (текстура, вшита в GLB, і плитка зерна) і `microphone=(self)`
+  при цьому лишаються, тож виняток як такий не зникає.
   **Draco** замість meshopt нічого не спрощує: `DRACOLoader` декодує у воркері з `blob:` URL
   (`worker-src blob:`), а WASM-декодер потребує ще й `'wasm-unsafe-eval'`.
 - **Окремий піддомен або контейнер для острова** — rejected зараз: ще один блок і сертифікат на
@@ -148,6 +151,11 @@ ADR фіксує рішення, його межі й умови перегля�
   `:114` (воркери з `blob:`); `examples/jsm/loaders/GLTFLoader.js:2654` (фолбек на `TextureLoader`) і
   `:3368` (`URL.createObjectURL`); `src/loaders/ImageBitmapLoader.js:173` (`fetch`);
   `examples/jsm/loaders/DRACOLoader.js:426` (воркер з `blob:`).
+- MDN, [Using the Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API/Using_the_Web_Speech_API):
+  «By default, using speech recognition on a web page involves a server-based recognition engine.
+  Your audio is sent to a web service for recognition processing». Тобто типово розпізнавання
+  серверне. Острів не ставить `processLocally = true` (`git grep processLocally` по
+  `spatial-island-local/src` @ `5f18f92` нічого не знаходить).
 - `devops/caddy/Caddyfile` @ `1a89cca` — блоки `app.{$SITE_ADDRESS}` і `{$SITE_ADDRESS}`, CSP не ставить.
 - `curl -sD-` проти проду, 2026-11-02: `/` — CSP ADR-007 і `microphone=()`; `/island/` і `/island`
   (308 → `/island/`) — CSP острова і `microphone=(self)`; `https://app.tryliora.duckdns.org/island/` —
