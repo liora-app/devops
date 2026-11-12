@@ -22,6 +22,7 @@
 | 013 | [«Аврора»: небо, скло і перемикач персонажа](ADR-013-aurora-art-direction.md) | Proposed |
 | 014 | [Власна CSP для просторового острова на `/island/`](ADR-014-island-csp.md) | Accepted |
 | 015 | [Справжній чат у просторовому острові](ADR-015-island-real-chat.md) | Accepted |
+| 016 | [«Аврора»: маскот Figma й вилучення острова](ADR-016-aurora-figma-mascot.md) | Accepted |
 
 ## Template
 
