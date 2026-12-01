@@ -42,7 +42,7 @@ jobs:
           fetch-depth: 0 # gitleaks scans the full history
 
       # setup-uv publishes only full version tags (no floating v10) — Dependabot bumps it.
-      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - uses: actions/cache@v6
         with:
