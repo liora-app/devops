@@ -2,7 +2,8 @@
 
 ## Status
 
-Proposed — 2026-10-20. Стане Accepted після merge (devops#39). Поправляє
+Accepted — 2026-10-22, після merge [devops#40](https://github.com/liora-app/devops/pull/40).
+Початкова пропозиція — 2026-10-20. Поправляє
 [ADR-007](ADR-007-web-chat-in-web-client.md): до ключів сховища браузера додано `liora:theme`.
 Уточнює правило «без сіток карток і glass-панелей» з [ADR-006](ADR-006-web-landing.md) і
 [ADR-009](ADR-009-landing-art-direction.md): бульбашки реплік у чаті дозволені. Адитивно розширює

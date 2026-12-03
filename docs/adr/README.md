@@ -18,7 +18,7 @@
 | 009 | [Артнапрям лендингу зі збереженням нейронної сцени](ADR-009-landing-art-direction.md) | Partially superseded by ADR-011 (сцена) |
 | 010 | [Суцільна стрічка замість нейронної сцени](ADR-010-landing-ribbon.md) | Superseded by ADR-011 |
 | 011 | [Світлове поле та контурний портрет у переході](ADR-011-contour-portrait-transition.md) | Accepted |
-| 012 | [Теми, подача чату, щоденник і вправи](ADR-012-themes-chat-journal-tools.md) | Proposed |
+| 012 | [Теми, подача чату, щоденник і вправи](ADR-012-themes-chat-journal-tools.md) | Accepted — 2026-10-22 |
 | 013 | [«Аврора»: небо, скло і перемикач персонажа](ADR-013-aurora-art-direction.md) | Proposed |
 | 014 | [Власна CSP для просторового острова на `/island/`](ADR-014-island-csp.md) | Accepted |
 | 015 | [Справжній чат у просторовому острові](ADR-015-island-real-chat.md) | Accepted |
