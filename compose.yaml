@@ -1,12 +1,6 @@
-# Production stack on the EC2 host (ADR-004, ADR-005). Built and started by deploy/deploy.sh:
-#   deploy.sh server      → docker compose up -d --build server   (+ postgres, migrate)
-#   deploy.sh web-client  → docker compose up -d --build web-client
-#   deploy.sh devops      → the whole stack
-# Host layout: /opt/liora/{devops,server,web-client}. Values come from /opt/liora/devops/.env (600, never
-# committed); a missing required value fails `compose up` instead of starting half-configured.
-# Only Caddy is published to the world (80/443); everything else stays on 127.0.0.1 or inside
-# the compose network — Docker bypasses the host firewall, the Security Group is the only wall.
-name: liora
+# Local full-stack development only. Vercel deploys the app via .github/workflows/deploy.yml.
+# Keep the three repository roots side by side. Bind the HTTP frontend only to loopback.
+name: liora-local
 
 services:
   caddy:
@@ -14,18 +8,10 @@ services:
     restart: unless-stopped
     depends_on:
       - server
-    ports: # the only public ports; the binds are overridable for a local run only
-      - "${CADDY_HTTP_BIND:-80}:80"
-      - "${CADDY_HTTPS_BIND:-443}:443"
-      - "${CADDY_HTTPS_BIND:-443}:443/udp"
-    environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in .env, e.g. tryliora.duckdns.org}
+    ports:
+      - "127.0.0.1:${LOCAL_HTTP_PORT:-8088}:80"
     volumes:
-      # The directory, not the file: git replaces Caddyfile on checkout, and a single-file bind
-      # mount would keep showing the old one. deploy.sh applies changes with `caddy reload`.
       - ./caddy:/etc/caddy:ro
-      - caddy_data:/data
-      - caddy_config:/config
 
   postgres:
     image: postgres:18
@@ -66,22 +52,22 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
-    ports: # host-side health check (HEALTHCHECK_URL); Caddy reaches it over the network
+    ports:
       - "127.0.0.1:${SERVER_HOST_PORT:-8000}:8000"
     environment:
-      APP_ENV: ${APP_ENV:-prod}
+      APP_ENV: dev
       DATABASE_URL: postgresql+asyncpg://liora_app:${LIORA_APP_PASSWORD:?set in .env}@postgres:5432/liora
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET in .env (openssl rand -hex 32)}
       LOG_SALT: ${LOG_SALT:?set LOG_SALT in .env (openssl rand -hex 32)}
-      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:?set PUBLIC_BASE_URL in .env, e.g. https://tryliora.duckdns.org}
-      WEB_APP_URL: ${WEB_APP_URL:-}
+      PUBLIC_BASE_URL: http://localhost:${LOCAL_HTTP_PORT:-8088}
+      WEB_APP_URL: http://localhost:${LOCAL_HTTP_PORT:-8088}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       AUTH_DEV_LOGIN: ${AUTH_DEV_LOGIN:-false}
       GOOGLE_CLIENT_ID_WEB: ${GOOGLE_CLIENT_ID_WEB:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_CLIENT_IDS: ${GOOGLE_CLIENT_IDS:-}
       POLICY_VERSION: ${POLICY_VERSION:-2026-10-06}
-      LLM_PROVIDER: ${LLM_PROVIDER:-openai_compat}
+      LLM_PROVIDER: ${LLM_PROVIDER:-fake}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://ollama.com/v1}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_CHAT_MODEL: ${LLM_CHAT_MODEL:-gemma4:31b}
@@ -102,5 +88,3 @@ services:
 
 volumes:
   pgdata:
-  caddy_data:
-  caddy_config:

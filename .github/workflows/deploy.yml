@@ -1,108 +1,123 @@
 name: Deploy
 
-# One deploy pipeline for the whole org (ADR-004):
-#   server / web-client merge to main → their deploy-dispatch.yml sends
-#   repository_dispatch {service, sha} here → SSH to the EC2 host → reset that
-#   service's checkout to the sha → deploy/deploy.sh builds and starts it ON THE
-#   HOST (no image build in Actions: ~1 billed minute).
-# A merge to devops itself redeploys the whole stack (compose / script changes).
-# Setup: docs/runbooks/deploy.md.
-#
-# Dormant until the server exists: with vars.DEPLOY_ENABLED != 'true' the job is
-# skipped — no runner starts, no minutes are billed.
+# ADR-017. A dispatch wakes the pipeline, but it cannot choose the code or the target.
 on:
   repository_dispatch:
     types: [deploy]
   push:
     branches: [main]
-    paths-ignore:
-      - "docs/**"
-      - "**/*.md"
-      - ".github/ISSUE_TEMPLATE/**"
+    paths:
+      - .github/workflows/deploy.yml
+      - deploy/**
   workflow_dispatch:
-    inputs:
-      service:
-        description: "What to (re)deploy"
-        type: choice
-        options: [server, web-client, devops]
-        default: devops
-      sha:
-        description: "Commit SHA of that repo (rollback). Empty = its current main."
-        required: false
-        default: ""
 
 permissions:
   contents: read
 
-# Never run two deploys at once, and never cancel one half-way.
-# queue: max keeps every pending deploy (FIFO, up to 100). The default `single`
-# would cancel a pending deploy of one service when another one is queued.
+# Only one release at a time. A newer pending run includes all changes on both main branches.
 concurrency:
-  group: deploy
+  group: liora-vercel-production
   cancel-in-progress: false
-  queue: max
 
 jobs:
-  deploy:
-    if: vars.DEPLOY_ENABLED == 'true'
-    runs-on: ubuntu-slim
-    timeout-minutes: 15
-    env:
-      SERVICE: ${{ github.event.client_payload.service || inputs.service || 'devops' }}
-      DEPLOY_REF: ${{ github.event.client_payload.sha || inputs.sha || (github.event_name == 'push' && github.sha) || '' }}
-      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-      # A username is not a secret; as a secret it masks every "deploy" in the logs.
-      # The secret fallback keeps old setups working until they move to the variable.
-      DEPLOY_USER: ${{ vars.DEPLOY_USER || secrets.DEPLOY_USER }}
-      DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
-      DEPLOY_ROOT: ${{ vars.DEPLOY_ROOT || '/opt/liora' }}
+  web:
+    if: >-
+      github.repository == 'liora-app/devops' && github.ref == 'refs/heads/main' &&
+      vars.DEPLOY_ENABLED == 'true' &&
+      (github.event_name != 'repository_dispatch' ||
+       github.event.client_payload.service == 'server' ||
+       github.event.client_payload.service == 'web-client')
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      sha: ${{ steps.revision.outputs.sha }}
+      artifact: web-dist-${{ github.run_attempt }}
     steps:
-      - name: Validate inputs
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: liora-app/web-client
+          ref: refs/heads/main
+          persist-credentials: false
+      - id: revision
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Build public assets without production credentials
         run: |
-          case "$SERVICE" in
-            server | web-client | devops) ;;
-            *) echo "::error::unknown service: $SERVICE"; exit 1 ;;
-          esac
-          if [ -n "$DEPLOY_REF" ]; then
-            case "$DEPLOY_REF" in
-              *[!0-9a-f]*) echo "::error::sha must be a hex commit SHA, got: $DEPLOY_REF"; exit 1 ;;
-            esac
-            if [ "${#DEPLOY_REF}" -lt 7 ]; then
-              echo "::error::sha must be at least 7 hex chars"; exit 1
-            fi
-          fi
-          for name in DEPLOY_HOST DEPLOY_USER; do
-            eval "value=\${$name}"
-            if [ -z "$value" ]; then
-              echo "::error::$name is not set: secret DEPLOY_HOST, variable DEPLOY_USER (docs/runbooks/deploy.md)"; exit 1
-            fi
-          done
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+          test -f dist/index.html && test -f dist/chat/index.html
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist-${{ github.run_attempt }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 1
 
-      - name: Configure SSH
+  production:
+    needs: web
+    if: github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment:
+      name: production
+      url: https://liora-web-sigma.vercel.app
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_TELEMETRY_DISABLED: "1"
+      WEB_SHA: ${{ needs.web.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.web.outputs.artifact }}
+          path: web-dist
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
+        with:
+          version: "0.12.23"
+          enable-cache: false
+      - name: Install release tools
+        run: |
+          npm install --global vercel@69.6.0 --no-audit --no-fund
+          uv python install 3.13
+      - name: Read the private API without persisting credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: liora-app/server
+          ref: refs/heads/main
+          path: server
+          ssh-key: ${{ secrets.SERVER_READ_KEY }}
+          persist-credentials: false
+          show-progress: false
+      - name: Assemble a clean release outside all Git working trees
+        run: |
+          uv run --no-project --python 3.13 python -I deploy/package.py server web-dist "$RUNNER_TEMP/release"
+          echo "SERVER_SHA=$(git -C server rev-parse HEAD)" >> "$GITHUB_ENV"
+          echo "OPS_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - name: Authenticate only this production job
+        uses: vercel/authenticate-cli-action@1d60c0e74a487523ecfe0345df7d8045e187d70a # v1.0.0
+        with:
+          team: ${{ vars.VERCEL_ORG_ID }}
+          audience: https://github.com/liora-app
+      - name: Publish the combined release to Vercel
+        working-directory: ${{ runner.temp }}/release
+        run: |
+          test -n "$VERCEL_PROJECT_ID"
+          vercel deploy --prod --yes --non-interactive --project "$VERCEL_PROJECT_ID" \
+            --meta "lioraWebSha=$WEB_SHA" --meta "lioraServerSha=$SERVER_SHA" --meta "lioraOpsSha=$OPS_SHA"
+      - name: Verify the production alias, public assets, API, database and OAuth
         env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          if [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_KNOWN_HOSTS" ]; then
-            echo "::error::secrets DEPLOY_SSH_KEY and DEPLOY_KNOWN_HOSTS are required (docs/runbooks/deploy.md)"
-            exit 1
-          fi
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          # Pinned host key — never StrictHostKeyChecking=no.
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 644 ~/.ssh/known_hosts
-
-      - name: Deploy ${{ env.SERVICE }} ${{ env.DEPLOY_REF }}
-        # Update the target checkout first, then run deploy.sh from devops — so a
-        # devops deploy never rewrites the script while it is executing.
-        run: |
-          ssh -i ~/.ssh/deploy_key -p "$DEPLOY_PORT" \
-            -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=yes \
-            "$DEPLOY_USER@$DEPLOY_HOST" \
-            "set -eu
-             cd '$DEPLOY_ROOT/$SERVICE'
-             git fetch --quiet origin
-             git reset --hard '${DEPLOY_REF:-origin/main}'
-             sh '$DEPLOY_ROOT/devops/deploy/deploy.sh' '$SERVICE'"
+          VERCEL_TOKEN: ""
+        run: python3 -I deploy/smoke.py "$RUNNER_TEMP/release"

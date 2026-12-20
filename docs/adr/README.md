@@ -10,10 +10,10 @@
 | 001 | [Організація репозиторію](ADR-001-repo-organization.md) | Superseded by ADR-003 (частково) |
 | 002 | [Автодеплой на AWS EC2: збірка на хості, SSH](ADR-002-auto-deploy-ec2.md) | Superseded by ADR-004 |
 | 003 | [Організація `liora-app` з окремими репо](ADR-003-org-and-repos.md) | Accepted |
-| 004 | [Деплой через `devops`: dispatch → SSH → збірка на хості](ADR-004-deploy-via-devops-dispatch.md) | Accepted |
-| 005 | [Бекенд: стек, модель сесії, вхід, LLM, дані, деплой](ADR-005-backend-stack.md) | Partially superseded by ADR-008 (доступ) |
+| 004 | [Деплой через `devops`: dispatch → SSH → збірка на хості](ADR-004-deploy-via-devops-dispatch.md) | Superseded by ADR-017 |
+| 005 | [Бекенд: стек, модель сесії, вхід, LLM, дані, деплой](ADR-005-backend-stack.md) | Partially superseded by ADR-008 (доступ), ADR-017 (продакшен) |
 | 006 | [Веб-лендінг: Vite + TypeScript + three.js у `web-client`](ADR-006-web-landing.md) | Proposed |
-| 007 | [Веб-чат з AI: `/chat/` у `web-client`](ADR-007-web-chat-in-web-client.md) | Partially superseded by ADR-008 (доступ) |
+| 007 | [Веб-чат з AI: `/chat/` у `web-client`](ADR-007-web-chat-in-web-client.md) | Partially superseded by ADR-008 (доступ), ADR-017 (продакшен) |
 | 008 | [Вхід через Google без allowlist](ADR-008-open-google-signup.md) | Accepted |
 | 009 | [Артнапрям лендингу зі збереженням нейронної сцени](ADR-009-landing-art-direction.md) | Partially superseded by ADR-011 (сцена) |
 | 010 | [Суцільна стрічка замість нейронної сцени](ADR-010-landing-ribbon.md) | Superseded by ADR-011 |
@@ -23,6 +23,7 @@
 | 014 | [Власна CSP для просторового острова на `/island/`](ADR-014-island-csp.md) | Accepted |
 | 015 | [Справжній чат у просторовому острові](ADR-015-island-real-chat.md) | Accepted |
 | 016 | [«Аврора»: маскот Figma й вилучення острова](ADR-016-aurora-figma-mascot.md) | Accepted |
+| 017 | [Спільний реліз вебклієнта та FastAPI на Vercel](ADR-017-vercel-production.md) | Accepted |
 
 ## Template
 

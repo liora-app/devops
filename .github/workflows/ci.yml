@@ -23,3 +23,13 @@ concurrency:
 jobs:
   checks:
     uses: ./.github/workflows/reusable-checks.yml
+
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Test release isolation with synthetic files
+        run: python3 -I -m unittest discover -s deploy -p test_package.py
