@@ -1,11 +1,9 @@
-# Liora edge (ADR-005). TLS certificates come from Let's Encrypt automatically for SITE_ADDRESS.
-#
+# Local HTTP only. Production headers and routing live in deploy/vercel.json.
 # No access log (no `log` in the site block): it would record full URIs. Caddy's error logger
 # (http.log.error: a 502 while the API restarts, an upstream crash) stays on, and both loggers
 # strip the query string from request>uri: ?q=… carries the user's own words and ?code=/state=
 # on the OAuth callback belong to a sign-in. The API logs metadata only.
 # No `encode` on /api/*: compressing text/event-stream would buffer the chat stream.
-# Applied on deploy by `caddy reload` (deploy/deploy.sh); this directory is mounted read-only.
 {
 	log default {
 		exclude http.log.error
@@ -26,7 +24,6 @@
 
 (security_headers) {
 	header {
-		Strict-Transport-Security "max-age=31536000"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"
 		-Server
@@ -60,37 +57,10 @@
 	}
 }
 
-app.{$SITE_ADDRESS} {
+:80 {
 	import security_headers
 	import api_proxy
 
-	# Redirect /chat or /chat/ to root of app subdomain
-	handle /chat* {
-		redir https://app.{$SITE_ADDRESS}/ 308
-	}
-
-	# Serve chat at root: rewrite / to /chat/index.html
-	handle {
-		rewrite / /chat/index.html
-		reverse_proxy web-client:8080
-	}
-}
-
-{$SITE_ADDRESS} {
-	import security_headers
-	import api_proxy
-
-	# Redirect legacy /chat or /chat/ to app subdomain. Only for the real host: the local stack
-	# (compose.local.yaml, SITE_ADDRESS=:80) serves this block for any Host, and app.:80 is no address.
-	@legacy_chat {
-		host {$SITE_ADDRESS}
-		path /chat*
-	}
-	handle @legacy_chat {
-		redir https://app.{$SITE_ADDRESS}/ 308
-	}
-
-	# The landing (web-client, ADR-006): a static site in its own container
 	handle {
 		reverse_proxy web-client:8080
 	}

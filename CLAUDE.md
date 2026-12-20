@@ -18,14 +18,14 @@
 | Шар | Вибір | Рішення |
 |---|---|---|
 | Бекенд (`server`) | Python 3.13, FastAPI, SQLAlchemy async + Alembic, uv | ADR-005 |
-| БД | Postgres 18 у compose, ролі `liora_migrator` / `liora_app` | ADR-005 |
-| LLM | Ollama Cloud через OpenAI-сумісний клієнт, провайдер — у env | ADR-005, рішення 2026-10-05 |
+| БД | Neon PostgreSQL у продакшені, Postgres 18 у локальному Compose | ADR-017 |
+| LLM | Cloudflare Workers AI у продакшені, імітація локально | ADR-017 |
 | Вхід | Google OAuth code flow з підтвердженою поштою; непрозорі токени сесій | ADR-005, ADR-008 |
-| Проксі / TLS | Caddy 2 (`/api/*` → `server`) | ADR-005 |
+| Проксі / TLS | Vercel (`/api/*` → FastAPI) | ADR-017 |
 | Лендінг (`web-client`, `/`) | Vite + TypeScript + three.js, статичний `dist/`; сторінка `/` без звернень до API і форм, сама cookies не ставить і не читає (після входу браузер шле на `/` httpOnly-cookie сесії, `Path=/`) | ADR-006, ADR-007 |
 | Веб-чат (`web-client`, `/chat/`) | Друга сторінка тієї ж збірки Vite; логіка API/SSE/стану — `src/chat/core` без фреймворку; лише same-origin `/api/v1` через `fetch`; CSP спільна з `/`, `no-store` лише на `/chat/` | ADR-007 (2026-10-07) |
 | Мобілка (`mobile-client`) | Expo (React Native); UI-стек ще відкритий | research 2026-10-05, ADR-007; стек — окремим ADR (ADR-003) |
-| Деплой | EC2 + SSH + `docker compose` на хості | ADR-004 |
+| Деплой | GitHub Actions → Vercel | ADR-017 |
 
 Нова мова, фреймворк чи інфраструктурна залежність — через ADR у `docs/adr/`
 (наступний номер — у `docs/adr/README.md`). Python-залежності `server` — через `uv add` з
@@ -33,9 +33,9 @@
 
 ## Структура
 
-- `.github/workflows/reusable-*.yml` — спільний CI організації; `deploy.yml` — деплой (ADR-004).
+- `.github/workflows/reusable-*.yml` — спільний CI організації; `deploy.yml` — деплой (ADR-017).
 - `.github/` — також шаблони issue/PR, dependabot, CODEOWNERS (копії є в кожному репо).
-- `deploy/deploy.sh` — виконується на сервері.
+- `deploy/` — складання, маршрути і перевірка релізу Vercel.
 - `docs/adr/` — архітектурні рішення (`ADR-NNN-slug.md`, шаблон у `docs/adr/README.md`).
 - `docs/research/` — дослідження з джерелами; `docs/runbooks/` — інструкції «що робити, коли X».
 
@@ -48,16 +48,12 @@
 
 ## Деплой
 
-- `server`/`web-client` merge у `main` → `repository_dispatch` `{service, sha}` → `deploy.yml` → SSH на EC2 →
-  `deploy/deploy.sh <service>` (`docker compose up -d --build` на хості). Рішення — ADR-004,
-  налаштування — `docs/runbooks/deploy.md`.
-- Вмикається repo-variable `DEPLOY_ENABLED=true` (у `devops`, `server` і `web-client`; лендінг
-  `web-client` — статичний контейнер на `/`, ADR-006); відкат — `gh workflow run deploy.yml -f service=<s> -f sha=<sha>`, а якщо
-  він перетинає міграцію БД — спершу downgrade за `docs/runbooks/deploy.md` (розділ Rollback).
-  Org-level secrets на Free недоступні private-репо.
-- `.env` прода живе тільки на хості. Нова змінна → `.env.example` + runbook.
-- `compose.yaml`: порти сервісів публікуй лише як `127.0.0.1:<port>:<port>`; назовні — тільки reverse
-  proxy на 80/443. Docker обходить файрвол хоста, ufw там немає, єдиний бар'єр — Security Group.
+- Після push у `main` клієнт і API надсилають `repository_dispatch`. Виробничий workflow завжди
+  бере останні `main` з обох репозиторіїв. Гілки PR не деплояться.
+- Доступ до Vercel надає OIDC для `production` і `main`. Ключ читання API не доступний збірці
+  вебклієнта. Секрети застосунку є тільки у Vercel Production.
+- Інструкції перевірки й відкату в `docs/runbooks/deploy.md`. Compose і Caddy призначені
+  лише для локальної перевірки на 127.0.0.1.
 - Сторонні actions у workflow — тільки за commit SHA з коментарем версії (`@<sha> # vX.Y.Z`);
   Dependabot оновлює піни.
 - Хвилини Actions обмежені (Free, private): не додавай jobs і тригерів без потреби, образи
@@ -75,7 +71,7 @@
 
 - Продукт працює з чутливими розмовами користувачів: жодних реальних діалогів, імен чи
   контактів у репо, фікстурах, логах і промптах — тільки синтетичні дані.
-- Секрети — тільки в `.env`; ніколи в коді, комітах, issue чи PR.
+- Секрети — у захищених налаштуваннях Vercel або GitHub, локально в `.env`. ніколи в коді, комітах, issue чи PR.
 - Не логувати вміст користувацьких повідомлень на рівні DEBUG і нижче без маскування.
 
 ## Коли не впевнений

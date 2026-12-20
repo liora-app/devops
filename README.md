@@ -1,6 +1,6 @@
 # devops — liora-app
 
-> **Liora** — AI-аватар психолога. Опис продукту — TBD (в ADR разом зі стеком).
+> **Liora** — застосунок для саморефлексії з ШІ. [Сайт](https://liora-web-sigma.vercel.app/) · [Чат](https://liora-web-sigma.vercel.app/chat/)
 
 Це центральний репо організації [`liora-app`](https://github.com/liora-app): тут
 лежать деплой, спільний CI і рішення для всіх репо ([ADR-003](docs/adr/ADR-003-org-and-repos.md)).
@@ -9,7 +9,7 @@
 
 | Репо | Що там |
 |---|---|
-| **devops** (цей) | Compose і деплой на AWS EC2, reusable workflows, ADR, runbooks, CONTRIBUTING |
+| **devops** (цей) | Деплой на Vercel, локальний Compose, reusable workflows, ADR, runbooks, CONTRIBUTING |
 | [server](https://github.com/liora-app/server) | Backend |
 | [web-client](https://github.com/liora-app/web-client) | Web frontend |
 | [mobile-client](https://github.com/liora-app/mobile-client) | Мобільний застосунок (Google Play / App Store) |
@@ -20,8 +20,7 @@
 
 ## Статус
 
-Стек не обраний, тому коду ще немає. Процес, CI й автодеплой уже налаштовані.
-Деплой чекає на сервер — [docs/runbooks/deploy.md](docs/runbooks/deploy.md).
+Зміни коду в `main` репозиторіїв `web-client` та `server` запускають [Deploy](https://github.com/liora-app/devops/actions/workflows/deploy.yml). Один реліз містить обидві частини. [Перевірка та відкат](docs/runbooks/deploy.md) · [ADR-017](docs/adr/ADR-017-vercel-production.md).
 
 ## Структура
 
@@ -33,16 +32,18 @@
 │   │   ├── reusable-checks.yml      # спільний CI: pre-commit + gitleaks (викликають усі репо)
 │   │   ├── reusable-pr-title.yml    # спільна перевірка назви PR (Conventional Commits)
 │   │   ├── ci.yml / pr-title.yml    # те саме для самого devops
-│   │   └── deploy.yml               # dispatch від server/web-client → SSH на EC2 (спить до DEPLOY_ENABLED)
+│   │   └── deploy.yml               # спільний реліз на Vercel
 │   ├── CODEOWNERS
 │   ├── dependabot.yml               # оновлення GitHub Actions раз на місяць
 │   └── pull_request_template.md
 ├── deploy/
-│   └── deploy.sh                    # виконується на сервері: docker compose up -d --build <service>
+│   ├── vercel.json                  # маршрути й заголовки
+│   ├── package.py                   # перевірка та складання файлів
+│   └── smoke.py                     # перевірка робочого домену
 ├── docs/
 │   ├── adr/                         # Architecture Decision Records для всієї організації
 │   ├── research/
-│   └── runbooks/                    # deploy.md — налаштування EC2, секрети, відкат
+│   └── runbooks/                    # deploy.md — налаштування, перевірка та відкат
 ├── .pre-commit-config.yaml
 ├── CLAUDE.md
 └── CONTRIBUTING.md                  # процес для всіх репо організації
