@@ -24,6 +24,7 @@
 | 015 | [Справжній чат у просторовому острові](ADR-015-island-real-chat.md) | Accepted |
 | 016 | [«Аврора»: маскот Figma й вилучення острова](ADR-016-aurora-figma-mascot.md) | Accepted |
 | 017 | [Спільний реліз вебклієнта та FastAPI на Vercel](ADR-017-vercel-production.md) | Accepted |
+| 018 | [Опційні згоди і памʼять із тез](ADR-018-optional-consents-and-memory.md) | Proposed |
 
 ## Template
 
